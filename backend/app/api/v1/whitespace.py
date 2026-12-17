@@ -73,7 +73,7 @@ def candidate_status(account_id: str, cid: str, body: dict, user: User = Current
 
 @router.get(A + "/hypotheses")
 def list_hypotheses(account_id: str, whitespace_class: str | None = None, business_unit_id: str | None = None, practice_id: str | None = None,
-                    lifecycle_state: str | None = None, view: str | None = Query(None, description="incomplete | low_confidence | unresolved_coverage"),
+                    lifecycle_state: str | None = None, offering_id: str | None = None, view: str | None = Query(None, description="incomplete | low_confidence | unresolved_coverage"),
                     include_duplicates: bool = False, sort: str = "priority", limit: int = 200, offset: int = 0,
                     user: User = CurrentUser, db: Session = DB):
     g = require_account(db, user, account_id)
@@ -84,7 +84,10 @@ def list_hypotheses(account_id: str, whitespace_class: str | None = None, busine
                    (OpportunityHypothesis.practice_id, practice_id), (OpportunityHypothesis.lifecycle_state, lifecycle_state)):
         if v:
             q = q.where(col == v)
-    rows = [hypothesis_out(db, h, financial=g.financial_access) for h in db.scalars(q)]
+    hs = list(db.scalars(q))
+    if offering_id:
+        hs = [h for h in hs if any(m.get("offering_id") == offering_id for m in (h.offering_matches or []))]
+    rows = [hypothesis_out(db, h, financial=g.financial_access) for h in hs]
     if view == "incomplete":
         rows = [r for r in rows if not r["score"] or r["score"]["status"] in ("incomplete", "provisional")]
     elif view == "low_confidence":

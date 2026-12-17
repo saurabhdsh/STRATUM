@@ -38,12 +38,20 @@ def build(client, h, aid, *, presence: bool = True, evidence: bool = True, deman
         "title": "Administrative cost reduction", "business_unit_id": bus["Claims"], "classification": "source_backed" if evidence else "unverified",
         "evidence_ids": ev_ids}, headers=h).json()
     prob = client.post(f"/api/v1/accounts/{aid}/intelligence/problems", json={
-        "title": "High claims processing cost", "description": "Reduce administrative cost through auto-adjudication of claims",
-        "keywords": ["claims", "adjudication", "automation"], "business_unit_id": bus["Claims"], "priority_id": pri["id"],
-        "evidence_ids": ev_ids}, headers=h).json()
+        "title": "High claims processing cost",
+        "description": "Reduce administrative cost through auto-adjudication of claims with governed AI agents, evaluation and a knowledge fabric",
+        "keywords": ["claims", "adjudication", "automation", "ai agents", "ai governance", "knowledge fabric", "evaluation", "architecture"],
+        "business_unit_id": bus["Claims"], "priority_id": pri["id"], "evidence_ids": ev_ids}, headers=h).json()
     sig = client.post(f"/api/v1/accounts/{aid}/intelligence/signals", json={
         "title": "Announced investment in claims automation", "signal_type": "investment", "business_unit_id": bus["Claims"],
-        "signal_date": (date.today() - timedelta(days=20)).isoformat(), "impact": "high", "keywords": ["claims", "automation"],
+        "signal_date": (date.today() - timedelta(days=20)).isoformat(), "impact": "high",
+        "keywords": ["claims", "automation", "ai governance", "knowledge fabric"],
         "evidence_ids": ev_ids}, headers=h).json()
+    # Optional synthetic competitor presence for competitive whitespace tests
+    practices_by_code = P
+    client.post(f"/api/v1/accounts/{aid}/competitors/presence", json={
+        "competitor": "Cognizant", "business_unit_id": bus["Claims"], "practice_id": practices_by_code.get("BPS"),
+        "description": "Synthetic incumbent (test fixture)", "classification": "unverified", "relationship": "incumbent",
+        "contract_end": (date.today() + timedelta(days=90)).isoformat()}, headers=h)
     out.update(priority=pri["id"], problem=prob["id"], signal=sig["id"])
     return out

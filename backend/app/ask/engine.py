@@ -56,6 +56,8 @@ class Entities:
     business_unit: dict | None = None
     practice: dict | None = None
     ambiguous_bus: list[str] = field(default_factory=list)
+    competitor: dict | None = None
+    offering: dict | None = None
 
 
 @dataclass
@@ -99,6 +101,15 @@ def resolve_entities(db: Session, user: User, q: str, default_account: str | Non
         names = [p.name, *[a for a in (p.aliases or []) if len(a) >= 4]]
         if _mentions(q, names) or re.search(rf"\b{re.escape(p.code)}\b", q):
             e.practice = {"id": p.id, "name": p.name}
+            break
+    from app.models import Competitor, Solution
+    for c in db.scalars(select(Competitor)):
+        if _mentions(q, [c.name, *(c.aliases or [])]):
+            e.competitor = {"id": c.id, "name": c.name}
+            break
+    for o in db.scalars(select(Solution)):
+        if _mentions(q, [o.name, *(o.aliases or [])]):
+            e.offering = {"id": o.id, "name": o.name}
             break
     return e
 
@@ -150,7 +161,7 @@ def extract_params(q: str, ent: Entities) -> dict:
     return p
 
 
-def route(q: str) -> list[tuple[str, float]]:
+def route(q: str, ent: Entities | None = None) -> list[tuple[str, float]]:
     qv = _emb.embed([q])[0]
     qtok = set(norm_text(q).split())
     scores = []
@@ -166,12 +177,18 @@ def route(q: str) -> list[tuple[str, float]]:
               "hypothesis_detail": r"\bwhy\b|hyp-\d+|explain|rationale", "presence_gaps": r"presence|penetration|coverage|data gaps|existing (tcs )?revenue",
               "whitespace_by_bu": r"whitespace", "next_actions": r"next \d+ days|do over|to do|actions?|blocked|overdue",
               "recent_signals": r"developments?|signals?|news|announce|trigger", "kpis": r"convert|conversion|kpi",
-              "hypotheses": r"\btop\b|opportunit|recommend|potential|confidence|evidence"}
+              "hypotheses": r"\btop\b|opportunit|recommend|potential|confidence|evidence",
+              "competitor_landscape": r"competit|incumbent|rival|displace|\bvs\.?\b|versus|win rate against",
+              "offering_positioning": r"offering|platform|immersion|\bip\b|accelerator"}
     out = []
     for name, s in scores:
         if name in boosts and re.search(boosts[name], ql):
             s += 0.25
         out.append((name, round(s, 4)))
+    if ent and ent.competitor:
+        out = [(n, s + 0.5 if n == "competitor_landscape" else s) for n, s in out]
+    if ent and ent.offering:
+        out = [(n, s + 0.5 if n == "offering_positioning" else s) for n, s in out]
     if re.search(r"compare", ql):
         out = [(n, s + (0.2 if n in ("whitespace_by_bu",) else 0)) for n, s in out]
     if re.search(ACCEL, ql):
@@ -185,7 +202,7 @@ def deterministic_plan(q: str, ent: Entities, prev: AskTurn | None) -> Plan:
     params = extract_params(q, ent)
     notes = []
     is_follow = bool(prev) and (bool(FOLLOW_UP.search(q.strip())) or len(q.split()) <= 4)
-    ranked = route(q)
+    ranked = route(q, ent)
     top_name, top_score = ranked[0]
     if is_follow and prev and prev.plan.get("steps") and top_score < 0.45:
         # follow-up: reuse previous tools and parameters, overriding newly resolved entities/filters
@@ -210,6 +227,10 @@ def deterministic_plan(q: str, ent: Entities, prev: AskTurn | None) -> Plan:
         p = {k: v for k, v in params.items() if k in fields}
         if name == "search_evidence":
             p["query"] = q
+        if name == "competitor_landscape" and ent.competitor:
+            p["competitor"] = ent.competitor["name"]
+        if name == "offering_positioning" and ent.offering:
+            p["offering"] = ent.offering["name"]
         if name == "hypothesis_detail" and "reference" not in p:
             p["reference"] = re.sub(r"(?i)^(why|should|we|pursue|explain|tell me about|what is|the|\s)+", "", q).strip(" ?") or q
         if name == "hypotheses" and "limit" not in p and re.search(r"\bbiggest|best|top\b", q, re.I):

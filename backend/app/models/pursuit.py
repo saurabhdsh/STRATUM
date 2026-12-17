@@ -57,6 +57,8 @@ class OpportunityHypothesis(Base, TimestampMixin):
     tcs_presence: Mapped[str] = mapped_column(String(30), default="unknown")  # CoverageState
     related_crm_opportunity_ids: Mapped[list] = mapped_column(JSONB, default=list)
     capability_ids: Mapped[list] = mapped_column(JSONB, default=list)
+    offering_matches: Mapped[list] = mapped_column(JSONB, default=list)  # [{offering_id, name, offering_type, score, explanation, gaps}]
+    engagement_recommendations: Mapped[list] = mapped_column(JSONB, default=list)  # engagement formats, e.g. Immersion Day
     solution_summary: Mapped[str] = mapped_column(Text, default="")
     expected_outcomes: Mapped[list] = mapped_column(JSONB, default=list)
     value_low: Mapped[Decimal | None] = mapped_column(MONEY)

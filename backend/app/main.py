@@ -18,7 +18,7 @@ log = logging.getLogger("stratum")
 ROUTER_MODULES = [
     "health", "auth", "users", "accounts",
     "ingestion", "pipeline", "presence", "catalog", "evidence", "knowledge",
-    "intelligence", "agents", "whitespace", "pursuits", "ask", "reports", "admin",
+    "intelligence", "agents", "whitespace", "pursuits", "ask", "reports", "admin", "competition",
 ]
 
 

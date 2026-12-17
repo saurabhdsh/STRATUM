@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, auth } from "../api/client";
 import { date } from "../lib/format";
 import { useApp, useAcct } from "./AppContext";
 import { AskPanel } from "./AskPanel";
+import { CreateAccountDialog, CreateAccountForm } from "./CreateAccount";
 import { EvidenceInspector } from "./EvidenceInspector";
-import { cx, inputCls } from "./ui";
+import { Button, cx, inputCls } from "./ui";
 
 const NAV = [
   { to: "/", label: "Executive Dashboard", end: true },
@@ -23,6 +25,7 @@ const NAV = [
 export function Layout() {
   const { me, accounts, accountId, setAccountId, account, asOf, setAsOf, can, askOpen, setAskOpen } = useApp();
   const { p, ready } = useAcct();
+  const [createOpen, setCreateOpen] = useState(false);
   const snaps = useQuery({ queryKey: ["snapshots", accountId], enabled: ready, queryFn: () => api.get<any[]>("/api/v1/accounts/{account_id}/pipeline/snapshots", p) });
   const dates = Array.from(new Set((snaps.data ?? []).map((s) => s.snapshot_date))).sort().reverse();
   return (
@@ -54,6 +57,9 @@ export function Layout() {
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}{a.is_synthetic ? " (synthetic)" : ""}</option>)}
             </select>
           </label>
+          {can("accounts:create") && (
+            <Button size="sm" onClick={() => setCreateOpen(true)} title="Create Humana, Pfizer or another customer account">New account</Button>
+          )}
           <label className="flex items-center gap-2 text-xs text-muted">CRM as of
             <select aria-label="Snapshot as-of date" className={cx(inputCls, "w-40")} value={asOf ?? ""} onChange={(e) => setAsOf(e.target.value || undefined)}>
               <option value="">Latest</option>
@@ -71,8 +77,13 @@ export function Layout() {
         <div className="flex min-h-0 flex-1">
           <main id="main" className="min-w-0 flex-1 overflow-y-auto p-5">
             {accounts.length === 0 && me ? (
-              <div className="rounded-lg border border-dashed border-line p-8 text-center text-sm text-muted">
-                No accounts are available to you. {can("accounts:create") ? "Create one in Administration." : "Ask an administrator to grant access."}
+              <div className="mx-auto max-w-lg space-y-4 rounded-lg border border-dashed border-line p-8">
+                <div className="text-center text-sm text-muted">
+                  {can("accounts:create")
+                    ? "No customer accounts yet. Create Humana, Pfizer or another account to begin."
+                    : "No accounts are available to you. Ask an administrator to grant access."}
+                </div>
+                {can("accounts:create") && <CreateAccountForm />}
               </div>
             ) : ready ? <Outlet /> : null}
           </main>
@@ -80,6 +91,7 @@ export function Layout() {
         </div>
       </div>
       <EvidenceInspector />
+      <CreateAccountDialog open={createOpen} onClose={() => setCreateOpen(false)} />
     </div>
   );
 }

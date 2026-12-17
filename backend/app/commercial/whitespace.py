@@ -16,13 +16,14 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.commercial.matching import Matcher
+from app.commercial.matching import Matcher, OfferingMatcher
 from app.ingestion.normalize import norm_text, similarity
 from app.models import (
-    BusinessProblem, BusinessSignal, BusinessUnit, Capability, CompetitorPresence, CrmOpportunity, EntityEvidenceLink, OpportunityHypothesis,
-    OpportunityPracticeMapping, StrategicPriority, WhitespaceCandidate,
+    BusinessProblem, BusinessSignal, BusinessUnit, Capability, Competitor, CompetitorPresence, CrmOpportunity, EntityEvidenceLink,
+    OpportunityHypothesis, OpportunityPracticeMapping, StrategicPriority, WhitespaceCandidate,
 )
 from app.services import presence as pres
+from app.services.reference_data import competitor_market_note
 
 STRATEGY_VERSION = "1.0"
 STRATEGIC_SIGNAL_TYPES = {"investment", "transformation", "acquisition", "partnership", "technology", "regulatory", "earnings"}
@@ -80,6 +81,7 @@ def discover(db: Session, account_id: str, *, business_unit_id: str | None = Non
     comp = defaultdict(list)
     for c in db.scalars(select(CompetitorPresence).where(CompetitorPresence.account_id == account_id)):
         comp[(c.business_unit_id, c.practice_id)].append(c)
+    comp_names = {c.id: c.name for c in db.scalars(select(Competitor))}
     bus = {b.id: b for b in db.scalars(select(BusinessUnit).where(BusinessUnit.account_id == account_id, BusinessUnit.review_status != "rejected"))}
     presence_by_bu = defaultdict(set)
     for c in cov["cells"]:
@@ -115,7 +117,11 @@ def discover(db: Session, account_id: str, *, business_unit_id: str | None = Non
                     classes.append(("expansion", f"Adjacent to established engagements in {bu.name}"))
                 for cp in comp.get((bu_id, m.practice_id), []):
                     if cp.contract_end and cp.contract_end <= today + timedelta(days=540):
-                        classes.append(("competitive", f"Incumbent contract ends {cp.contract_end.isoformat()} - displacement/collaboration window"))
+                        cname = comp_names.get(cp.competitor_id, "Competitor")
+                        uh = (competitor_market_note(cname) or {}).get("upper_hands") or []
+                        tip = f"; market upper hand to counter: {uh[0]}" if uh else ""
+                        classes.append(("competitive",
+                                        f"Incumbent {cname} contract ends {cp.contract_end.isoformat()} — displacement/collaboration window{tip}"))
                 if m.is_ai:
                     classes.append(("ai_transformation", f"AI-enabled capability '{m.capability}' addresses the need"))
                 for cls, why in classes:
@@ -170,17 +176,30 @@ def discover(db: Session, account_id: str, *, business_unit_id: str | None = Non
         candidate_ids.append(cand.id)
         p["candidate"] = cand
     db.flush()
-    hyp = _hypotheses_from(db, account_id, proposals, run_id)
+    offers = OfferingMatcher(db, account_id)
+    hyp = _hypotheses_from(db, account_id, proposals, run_id, offers)
     db.commit()
     by_class = defaultdict(int)
     for p in proposals:
         by_class[p["class"]] += 1
+    offering_hits: dict[str, int] = defaultdict(int)
+    immersion = 0
+    for hid in hyp.get("hypothesis_ids") or []:
+        h = db.get(OpportunityHypothesis, hid)
+        if not h:
+            continue
+        for m in h.offering_matches or []:
+            offering_hits[m["name"]] += 1
+        immersion += len(h.engagement_recommendations or [])
     return {"candidates_created": created, "candidates_updated": updated, "candidates_unchanged": unchanged, "by_class": dict(by_class),
             "candidate_ids": sorted(set(candidate_ids)), **hyp,
+            "offerings_matched": dict(sorted(offering_hits.items())),
+            "immersion_days_suggested": immersion,
+            "catalog_gaps": offers.unmatchable,
             "coverage_checks": {"presence_data": has_presence_data, "crm_data": crm_checked}}
 
 
-def _hypotheses_from(db: Session, account_id: str, proposals: list[dict], run_id: str | None) -> dict:
+def _hypotheses_from(db: Session, account_id: str, proposals: list[dict], run_id: str | None, offers: OfferingMatcher) -> dict:
     """One hypothesis per (BU, capability|crm, demand item); multiple whitespace classes fold into it. Unknown coverage -> no hypothesis."""
     groups: dict[str, list[dict]] = defaultdict(list)
     for p in proposals:
@@ -203,6 +222,9 @@ def _hypotheses_from(db: Session, account_id: str, proposals: list[dict], run_id
             title = f"Accelerate qualification of {crm.crm_id} ({crm.name}) in {bu.name}"
         else:
             title = f"{m.capability} to address '{item['title']}' in {bu.name}"
+        offering_matches = offers.match(f"{item['text']} {title}", item["keywords"] + list((cap.keywords or []) if cap else []),
+                                        capability_ids=[m.capability_id] if m else [], practice_id=m.practice_id if m else None)
+        engagement_recs = offers.engagement_formats(offering_matches, bu.name)
         assumptions = []
         state = lead["state"]
         if state == "unknown" and "capability" in classes:
@@ -216,12 +238,14 @@ def _hypotheses_from(db: Session, account_id: str, proposals: list[dict], run_id
             whitespace_class=classes[0], title=title[:400], business_problem=item["text"][:2000], priority_id=item.get("priority_id"),
             triggering_signal_ids=[item["id"]] if item["kind"] == "signal" else [], tcs_presence=state if state != "n/a" else "unknown",
             related_crm_opportunity_ids=[crm.id] if crm else lead["candidate"].crm_opportunity_ids,
-            capability_ids=[m.capability_id] if m else [], solution_summary=(cap.description if cap else "Accelerate existing CRM pursuit"),
+            capability_ids=[m.capability_id] if m else [], offering_matches=offering_matches, engagement_recommendations=engagement_recs,
+            solution_summary=(cap.description if cap else "Accelerate existing CRM pursuit"),
             expected_outcomes=list(cap.outcomes or []) if cap else [], supporting_evidence_ids=sorted(set(item["evidence"])),
             contradicting_evidence_ids=sorted(set(item["contra"])), assumptions=assumptions,
             risks=(["Capability record is illustrative; confirm with practice"] if cap is not None and cap.classification == "illustrative" else []) +
                   (["Contradicting evidence exists"] if item["contra"] else []),
             next_action=("Validate presence and problem with account leadership" if state == "unknown" else
+                         f"Propose {engagement_recs[0]['title']}" if engagement_recs else
                          "Confirm sponsor and qualification criteria with client partner" if crm else "Schedule discovery conversation with BU stakeholders"),
             required_validation=["problem_confirmed", "presence_understood", "capability_appropriate", "value_defensible"],
             classification="ai_inferred", value_classification="unknown", origin="whitespace_engine",

@@ -198,3 +198,154 @@ INTEGRATIONS = [
     ("weave", "knowledge_fabric"), ("keel", "governance"), ("noryx", "evaluation"), ("tokenops", "cost"),
     ("sso_oidc", "sso"), ("malware_scan", "malware_scan"), ("email_notifications", "notification"),
 ]
+
+# ---------------------------------------------------------------------------------------------------------------------
+# TCS offerings (platforms / IP, accelerators, solutions, engagement formats).
+# Nothing here is asserted as official TCS product information. Weave 2.0 and KEEL use the one-line descriptions from
+# CLAUDE.md §9. QEVAL and ArchIQ use ILLUSTRATIVE descriptions so whitespace can map them until an offering owner
+# replaces them with the approved catalog sheet. Matching keywords are editable by catalog administrators.
+SPEC_SOURCE = "Project specification CLAUDE.md §9 (one-line description); replace with the approved offering sheet"
+ILLUSTRATIVE_OFFERING_SOURCE = "Illustrative seed for whitespace mapping; replace with the approved offering sheet"
+SEED_OFFERINGS = [
+    {"name": "Weave 2.0", "offering_type": "platform", "aliases": ["Weave"], "is_ai": True, "approved": True, "classification": "illustrative",
+     "description": "Enterprise knowledge and context fabric: ontology, knowledge graph, hybrid retrieval, context envelopes and evidence.",
+     "keywords": ["ontology", "knowledge graph", "knowledge fabric", "hybrid retrieval", "semantic search", "context", "evidence",
+                  "enterprise knowledge", "retrieval", "grounding", "ai assistance", "ai assistant", "fragmented data",
+                  "data platform", "analytics"],
+     "problems_addressed": ["Enterprise knowledge fragmented across systems and documents",
+                            "AI assistants need grounded, evidence-backed enterprise context"],
+     "source_documents": [SPEC_SOURCE]},
+    {"name": "KEEL", "offering_type": "platform", "aliases": [], "is_ai": True, "approved": True, "classification": "illustrative",
+     "description": "Agent governance and control plane for enterprise AI agents.",
+     "keywords": ["agent governance", "ai governance", "agentic ai", "ai agents", "control plane", "guardrails", "responsible ai",
+                  "ai operations", "agent orchestration", "automation", "genai", "generative ai"],
+     "problems_addressed": ["Governing, controlling and auditing AI agents operating in enterprise processes"],
+     "source_documents": [SPEC_SOURCE]},
+    {"name": "QEVAL", "offering_type": "platform", "aliases": ["Q Eval"], "is_ai": True, "approved": True, "classification": "illustrative",
+     "description": "Quality and AI evaluation platform for validating model behaviour, regression suites and release quality "
+                    "across intelligent automation and software delivery.",
+     "keywords": ["evaluation", "quality", "test automation", "validation", "model risk", "regression", "quality engineering",
+                  "ai evaluation", "responsible ai", "release quality"],
+     "problems_addressed": ["AI and software release quality lack continuous, auditable evaluation",
+                            "Model and automation regression risk before production"],
+     "source_documents": [ILLUSTRATIVE_OFFERING_SOURCE]},
+    {"name": "ArchIQ", "offering_type": "platform", "aliases": ["Arch IQ"], "is_ai": False, "approved": True, "classification": "illustrative",
+     "description": "Architecture intelligence for assessing application landscapes, technical debt and modernization pathways.",
+     "keywords": ["architecture", "modernization", "legacy", "technical debt", "application landscape", "core platform",
+                  "microservices", "mainframe", "cloud migration", "assessment"],
+     "problems_addressed": ["Opaque legacy application landscapes and modernization sequencing",
+                            "Technical debt slowing time-to-market for core platforms"],
+     "source_documents": [ILLUSTRATIVE_OFFERING_SOURCE]},
+    {"name": "Immersion Day", "offering_type": "engagement_format", "aliases": ["Immersion Days"], "is_ai": False, "approved": True,
+     "classification": "illustrative", "applies_to": ["platform", "solution", "accelerator"],
+     "description": "Structured working session with customer stakeholders to explore a priority problem and experience the relevant "
+                    "platform or solution hands-on.",
+     "keywords": [], "problems_addressed": [],
+     "source_documents": ["Generic engagement-format definition; replace with the approved Immersion Day playbook"]},
+]
+
+# Market competitor REFERENCE LIST: names and aliases only. No presence, revenue, share or performance is asserted;
+# account-level competitive facts come only from CRM imports, user-entered/validated records and evidence documents.
+REFERENCE_COMPETITORS = [
+    ("Accenture", ["Accenture plc"]), ("Cognizant", ["Cognizant Technology Solutions"]), ("Infosys", ["Infosys BPM"]),
+    ("Wipro", []), ("HCLTech", ["HCL Technologies", "HCL"]), ("Capgemini", []), ("Deloitte", ["Deloitte Consulting"]),
+    ("IBM Consulting", ["IBM"]), ("Genpact", []), ("NTT DATA", ["NTT Data"]), ("EPAM Systems", ["EPAM"]),
+    ("DXC Technology", ["DXC"]), ("Tech Mahindra", []), ("LTIMindtree", []), ("Kyndryl", []),
+]
+
+# Illustrative MARKET reference only — typical competitive strengths ("upper hands") used to brief account teams.
+# Never treat these as account-specific facts, win rates, revenue or share. Administrators should replace with approved CI.
+COMPETITOR_MARKET_POSITIONING = {
+    "Accenture": {
+        "classification": "illustrative",
+        "upper_hands": [
+            "C-suite brand and strategy-to-execution consulting depth",
+            "Packaged industry clouds and large GenAI transformation programs",
+            "Global delivery scale with strong change-management narrative",
+        ],
+        "typical_battlegrounds": ["Consulting-led transformation", "Cloud and industry platforms", "GenAI programs"],
+    },
+    "Cognizant": {
+        "classification": "illustrative",
+        "upper_hands": [
+            "Deep healthcare / payer operations and BPS footprint",
+            "Competitive pricing on large application and BPO contracts",
+            "Incumbency in claims, enrollment and provider operations at many US payers",
+        ],
+        "typical_battlegrounds": ["Healthcare BPS", "Application management", "Digital engineering"],
+    },
+    "Infosys": {
+        "classification": "illustrative",
+        "upper_hands": [
+            "Strong digital and cloud modernization brands (Cobalt and related)",
+            "Competitive delivery cost and large engineering talent pools",
+            "Industry packages and platforms for banking and healthcare",
+        ],
+        "typical_battlegrounds": ["Application modernization", "Cloud migration", "Digital engineering"],
+    },
+    "Wipro": {
+        "classification": "illustrative",
+        "upper_hands": [
+            "Full-stack IT and consulting with competitive AMS pricing",
+            "Capco and design acquisitions strengthening financial-services advisory",
+            "Cloud and engineering alliances with major hyperscalers",
+        ],
+        "typical_battlegrounds": ["AMS", "Cloud", "Consulting"],
+    },
+    "HCLTech": {
+        "classification": "illustrative",
+        "upper_hands": [
+            "Infrastructure, workplace and engineering services strength",
+            "Product engineering and digital engineering scale",
+            "Competitive run-cost propositions on infra and AMS",
+        ],
+        "typical_battlegrounds": ["Infrastructure", "Digital engineering", "AMS"],
+    },
+    "Capgemini": {
+        "classification": "illustrative",
+        "upper_hands": [
+            "European consulting strength and industry platforms",
+            "Cloud and data partnerships with major hyperscalers",
+            "Engineering and product development scale (incl. Capgemini Engineering)",
+        ],
+        "typical_battlegrounds": ["Consulting", "Cloud/data", "Engineering"],
+    },
+    "Deloitte": {
+        "classification": "illustrative",
+        "upper_hands": [
+            "Audit-adjacent trust and C-suite relationships",
+            "Strategy and human-capital advisory alongside technology",
+            "Strong healthcare and life-sciences consulting brand",
+        ],
+        "typical_battlegrounds": ["Advisory-led transformation", "ERP/finance", "Risk and cyber"],
+    },
+    "IBM Consulting": {
+        "classification": "illustrative",
+        "upper_hands": [
+            "Hybrid cloud and watsonx / AI platform narrative",
+            "Mainframe and mission-critical modernization heritage",
+            "Software-plus-services pull-through",
+        ],
+        "typical_battlegrounds": ["Hybrid cloud", "AI platforms", "Mainframe modernization"],
+    },
+    "Genpact": {
+        "classification": "illustrative",
+        "upper_hands": [
+            "Process operations and finance/BPS depth",
+            "Industry process frameworks and digital operations",
+            "Competitive BPS pricing with analytics overlays",
+        ],
+        "typical_battlegrounds": ["BPS", "Finance operations", "Process transformation"],
+    },
+}
+
+
+def competitor_market_note(name: str) -> dict | None:
+    raw = COMPETITOR_MARKET_POSITIONING.get(name)
+    if not raw:
+        return None
+    return {
+        **raw,
+        "note": "Illustrative market reference only — not account evidence, revenue, share or win rate. "
+                "Confirm with approved competitive intelligence before pursuit decisions.",
+    }

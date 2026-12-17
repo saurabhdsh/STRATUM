@@ -14,6 +14,8 @@ from decimal import Decimal
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from app.models import Competitor
+from app.services import competition
 from app.core.config import get_settings
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, NotFound
@@ -347,9 +349,13 @@ def _persist(db: Session, job: IngestionJob, result: dict, snap: date, user_id: 
             qualification_state=o["qualification_state"], amount=Decimal(o["amount"]) if o["amount"] is not None else None,
             raw_amount=o["raw_amount"], amount_type=o["amount_type"], amount_status=o["amount_status"], currency=o["currency"],
             close_date=date.fromisoformat(o["close_date"]) if o["close_date"] else None, owner=o["owner"], lineage=o["lineage"],
-            extra={"bu_match": o["bu_match"], "bu_low_confidence": o["bu_low_confidence"]})
+            extra={"bu_match": o["bu_match"], "bu_low_confidence": o["bu_low_confidence"], "competitors": o.get("competitors", [])})
         db.add(snapshot)
         db.flush()
+        for cn in o.get("competitors", []):  # register competitors named in CRM (names only; no facts asserted)
+            if not competition.resolve(db, cn):
+                db.add(Competitor(name=cn[:200], origin="crm_import"))
+                db.flush()
         counts["snapshots"] += 1
         for p in o["practices"]:
             pid = ensure_practice(p["match"], p["raw"])

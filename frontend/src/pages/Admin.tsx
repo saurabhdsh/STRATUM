@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { useApp } from "../components/AppContext";
+import { CreateAccountForm } from "../components/CreateAccount";
 import { Async, Badge, Button, Card, ErrorView, Field, Notice, PageHeader, Table, Tabs, inputCls } from "../components/ui";
 import { date, label } from "../lib/format";
 
@@ -32,9 +33,7 @@ export function Admin() {
 function AccountsAdmin() {
   const qc = useQueryClient();
   const { accounts } = useApp();
-  const [f, setF] = useState({ name: "", sub_industry: "", reporting_currency: "USD", is_synthetic: false });
   const [sel, setSel] = useState<string>();
-  const create = useMutation({ mutationFn: () => api.post("/api/v1/accounts", {}, f), onSuccess: () => { setF({ name: "", sub_industry: "", reporting_currency: "USD", is_synthetic: false }); qc.invalidateQueries({ queryKey: ["accounts"] }); } });
   const users = useQuery({ queryKey: ["users"], queryFn: () => api.get<any[]>("/api/v1/users") });
   const perms = useQuery({ queryKey: ["perms", sel], enabled: !!sel, queryFn: () => api.get<any[]>("/api/v1/accounts/{account_id}/permissions", { account_id: sel! }) });
   const [g, setG] = useState({ user_id: "", access_level: "read", financial_access: false, restricted_document_access: false });
@@ -43,16 +42,11 @@ function AccountsAdmin() {
   const email = (id: string) => users.data?.find((u) => u.id === id)?.email ?? id;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card title="Accounts">
+      <Card title="Accounts" subtitle="Create Humana, Pfizer or any customer account. Creator receives lead access automatically.">
         <Table rows={accounts} onRow={(r) => setSel(r.id)} columns={[{ key: "name", label: "Account" }, { key: "s", label: "", render: (r) => (r.is_synthetic ? <Badge value="synthetic" /> : null) }, { key: "reporting_currency", label: "Currency" }]} />
-        <form className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
-          <Field label="Name"><input className={inputCls} required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-          <Field label="Sub-industry"><input className={inputCls} value={f.sub_industry} onChange={(e) => setF({ ...f, sub_industry: e.target.value })} placeholder="e.g. payer" /></Field>
-          <Field label="Reporting currency"><input className={inputCls} maxLength={3} value={f.reporting_currency} onChange={(e) => setF({ ...f, reporting_currency: e.target.value.toUpperCase() })} /></Field>
-          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.is_synthetic} onChange={(e) => setF({ ...f, is_synthetic: e.target.checked })} />Synthetic / demo account</label>
-          <Button type="submit" variant="primary" disabled={create.isPending}>Create account</Button>
-          {create.error ? <ErrorView error={create.error} /> : null}
-        </form>
+        <div className="mt-3 border-t border-line pt-3">
+          <CreateAccountForm onCreated={(id) => { setSel(id); qc.invalidateQueries({ queryKey: ["accounts"] }); }} />
+        </div>
       </Card>
       <Card title={sel ? `Permissions: ${accounts.find((a) => a.id === sel)?.name}` : "Permissions"} subtitle="Select an account. Missing grants mean no access (returns 404).">
         {!sel ? <div className="text-xs text-muted">Select an account on the left.</div> : <>
@@ -130,15 +124,24 @@ function Taxonomy() {
   const qc = useQueryClient();
   const practices = useQuery({ queryKey: ["practices"], queryFn: () => api.get<any[]>("/api/v1/catalog/practices") });
   const caps = useQuery({ queryKey: ["capabilities"], queryFn: () => api.get<any[]>("/api/v1/catalog/capabilities") });
+  const offerings = useQuery({ queryKey: ["offerings"], queryFn: () => api.get<any[]>("/api/v1/catalog/offerings") });
   const [json, setJson] = useState("");
-  const imp = useMutation({ mutationFn: () => api.post("/api/v1/catalog/import", {}, JSON.parse(json)), onSuccess: () => { qc.invalidateQueries({ queryKey: ["practices"] }); qc.invalidateQueries({ queryKey: ["capabilities"] }); } });
+  const imp = useMutation({ mutationFn: () => api.post("/api/v1/catalog/import", {}, JSON.parse(json)), onSuccess: () => { qc.invalidateQueries({ queryKey: ["practices"] }); qc.invalidateQueries({ queryKey: ["capabilities"] }); qc.invalidateQueries({ queryKey: ["offerings"] }); } });
   return (
     <div className="space-y-4">
-      <Notice tone="warn">The seeded practice and capability catalog is ILLUSTRATIVE. It is not the official TCS taxonomy. Import an approved catalog to replace it.</Notice>
+      <Notice tone="warn">The seeded practice, capability and offerings catalog is ILLUSTRATIVE. It is not the official TCS taxonomy. Import an approved catalog to replace it.</Notice>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Service practices"><Async q={practices}>{(d) => <Table dense rows={d} columns={[{ key: "name", label: "Practice" }, { key: "category", label: "Category" }, { key: "taxonomy_version", label: "Version" }, { key: "a", label: "", render: (r) => <Badge value={r.approved ? "approved" : "pending"} /> }]} />}</Async></Card>
         <Card title="Capabilities"><Async q={caps}>{(d) => <Table dense rows={d} columns={[{ key: "name", label: "Capability" }, { key: "practice", label: "Practice" }, { key: "c", label: "Class", render: (r) => <Badge value={r.classification} /> }, { key: "a", label: "", render: (r) => <Badge value={r.approved ? "approved" : "pending"} /> }]} />}</Async></Card>
       </div>
+      <Card title="TCS offerings" subtitle="Weave, KEEL, ArchIQ, QEVAL and Immersion Day (engagement format). Only approved, described offerings are matched in whitespace.">
+        <Async q={offerings}>{(d) => <Table dense rows={d} columns={[
+          { key: "name", label: "Offering" }, { key: "offering_type", label: "Type", render: (r) => label(r.offering_type) },
+          { key: "c", label: "Class", render: (r) => <Badge value={r.classification} /> },
+          { key: "a", label: "Matchable", render: (r) => <Badge value={r.matchable ? "matchable" : "blocked"} /> },
+          { key: "approved", label: "", render: (r) => <Badge value={r.approved ? "approved" : "pending"} /> },
+        ]} />}</Async>
+      </Card>
       <Card title="Import approved catalog (JSON)" subtitle='{"version": "...", "practices": [{"name": ..., "capabilities": [...]}], "replace_illustrative": true}'>
         <textarea aria-label="Catalog JSON" className={`${inputCls} font-mono`} rows={6} value={json} onChange={(e) => setJson(e.target.value)} />
         <div className="mt-2 flex items-center gap-2"><Button onClick={() => { try { JSON.parse(json); imp.mutate(); } catch { alert("Invalid JSON"); } }} disabled={!json || imp.isPending}>Import</Button>

@@ -59,6 +59,23 @@ def test_non_admin_cannot_create_accounts_or_users(client, make_user, login):
     assert client.post("/api/v1/users", json={"email": "x@synthetic.example.com", "role": "viewer", "password": "abcdefghijk"}, headers=h).status_code == 403
 
 
+def test_account_leader_can_create_customer_accounts_and_gets_auto_grant(client, make_user, login):
+    """Admins and account leaders can create real customer accounts (Humana, Pfizer, …). Creator gets lead access."""
+    make_user("leader@synthetic.example.com", role="account_leader")
+    h = login("leader@synthetic.example.com")
+    r = client.post("/api/v1/accounts", json={
+        "name": "Humana", "industry": "Life Sciences and Healthcare", "sub_industry": "payer",
+        "reporting_currency": "USD", "is_synthetic": False, "description": "Customer account"}, headers=h)
+    assert r.status_code == 201, r.text
+    aid = r.json()["id"]
+    names = [a["name"] for a in client.get("/api/v1/accounts", headers=h).json()]
+    assert "Humana" in names
+    perms = client.get(f"/api/v1/accounts/{aid}/permissions", headers=h).json()
+    assert any(p["access_level"] == "lead" and p["financial_access"] for p in perms)
+    # duplicate name rejected
+    assert client.post("/api/v1/accounts", json={"name": "humana"}, headers=h).status_code == 409
+
+
 def test_business_units_crud_and_audit(client, admin, account, db):
     from app.models import AuditLog
     aid = account["id"]

@@ -51,13 +51,31 @@ class Capability(Base, TimestampMixin):
     classification: Mapped[str] = mapped_column(String(30), default="illustrative")
 
 
+OFFERING_TYPES = ("platform", "accelerator", "solution", "engagement_format")
+
+
 class Solution(Base, TimestampMixin):
+    """TCS offering: platform / IP, accelerator, industry solution, or engagement format (e.g. Immersion Day).
+    Only APPROVED offerings with a description are matched; nothing about an offering is invented by the platform."""
     __tablename__ = "solutions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     capability_id: Mapped[str | None] = mapped_column(ForeignKey("capabilities.id", ondelete="SET NULL"))
-    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    practice_id: Mapped[str | None] = mapped_column(ForeignKey("service_practices.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(200), unique=True, nullable=False)
+    offering_type: Mapped[str] = mapped_column(String(30), default="solution")
     description: Mapped[str] = mapped_column(Text, default="")
+    aliases: Mapped[list] = mapped_column(JSONB, default=list)
     industries: Mapped[list] = mapped_column(JSONB, default=list)
+    problems_addressed: Mapped[list] = mapped_column(JSONB, default=list)
+    keywords: Mapped[list] = mapped_column(JSONB, default=list)
+    outcomes: Mapped[list] = mapped_column(JSONB, default=list)
+    prerequisites: Mapped[list] = mapped_column(JSONB, default=list)
+    applies_to: Mapped[list] = mapped_column(JSONB, default=list)  # engagement formats: offering types they showcase
+    is_ai: Mapped[bool] = mapped_column(Boolean, default=False)
+    owner: Mapped[str | None] = mapped_column(String(200))
+    source_documents: Mapped[list] = mapped_column(JSONB, default=list)
+    catalog_version: Mapped[str] = mapped_column(String(40), default="illustrative-v1")
+    approved: Mapped[bool] = mapped_column(Boolean, default=False)
     classification: Mapped[str] = mapped_column(String(30), default="illustrative")
 
 
@@ -103,6 +121,8 @@ class Competitor(Base, TimestampMixin):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(200), unique=True, nullable=False)
     aliases: Mapped[list] = mapped_column(JSONB, default=list)
+    # reference_list = name-only market competitor list (no facts asserted); user = added by a user
+    origin: Mapped[str] = mapped_column(String(30), default="user")
 
 
 class CompetitorPresence(Base, TimestampMixin):
@@ -115,6 +135,9 @@ class CompetitorPresence(Base, TimestampMixin):
     description: Mapped[str] = mapped_column(Text, default="")
     contract_end: Mapped[date | None] = mapped_column(Date)
     classification: Mapped[str] = mapped_column(String(30), default="unverified")
+    relationship: Mapped[str] = mapped_column(String(30), default="incumbent")  # incumbent | competing_bid | partner | former_incumbent
+    evidence_ids: Mapped[list] = mapped_column(JSONB, default=list)
+    created_by: Mapped[str | None] = mapped_column(String(36))
 
 
 class FxRate(Base, TimestampMixin):

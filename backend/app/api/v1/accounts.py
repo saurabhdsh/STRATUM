@@ -27,6 +27,8 @@ def list_accounts(user: User = CurrentUser, db: Session = DB):
 
 @router.post("", response_model=AccountOut, status_code=201)
 def create_account(body: AccountIn, user: User = CurrentUser, db: Session = DB):
+    """Create a customer account (e.g. Humana, Pfizer). The creating user is granted lead + financial access so the
+    account appears in their selector immediately. Additional users are granted separately under Administration."""
     require_permission(user, "accounts:create")
     if db.scalar(select(Account).where(func.lower(Account.name) == body.name.lower())):
         raise Conflict(f"Account '{body.name}' already exists", code="duplicate_account")
@@ -41,7 +43,13 @@ def create_account(body: AccountIn, user: User = CurrentUser, db: Session = DB):
     acct = Account(**body.model_dump(exclude={"industry"}), industry_id=industry_id)
     db.add(acct)
     db.flush()
+    # Creator always gets lead access so the account is usable without a separate grant step.
+    db.add(AccountPermission(account_id=acct.id, user_id=user.id, access_level=AccessLevel.LEAD,
+                             financial_access=True, restricted_document_access=True))
     audit.record(db, "account.create", "account", acct.id, actor_id=user.id, account_id=acct.id, payload=body.model_dump())
+    audit.record(db, "permission.grant", "account_permission", None, actor_id=user.id, account_id=acct.id,
+                 payload={"user_id": user.id, "access_level": AccessLevel.LEAD, "financial_access": True,
+                          "restricted_document_access": True, "reason": "creator_auto_grant"})
     db.commit()
     return acct
 

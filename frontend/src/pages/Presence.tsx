@@ -66,7 +66,7 @@ export function Presence() {
         </form>
         {addEng.error ? <div className="mt-2"><ErrorView error={addEng.error} /></div> : null}
       </Card>
-      <Card title="Competitor presence" subtitle="Recorded incumbents only. STRATUM never invents competitor revenue or share.">
+      <Card title="Competitor presence" subtitle="Recorded incumbents only. Market upper hands for Accenture, Cognizant and peers are on Whitespace → Competitors. STRATUM never invents competitor revenue or share.">
         <Async q={comp} empty={(d) => !d.length && <div className="text-xs text-muted">No competitor presence recorded.</div>}>{(d) => <Table dense rows={d} columns={[
           { key: "competitor", label: "Competitor" }, { key: "bu", label: "BU", render: (r) => buName(r.business_unit_id) }, { key: "pr", label: "Practice", render: (r) => prName(r.practice_id) },
           { key: "description", label: "Notes" }, { key: "e", label: "Contract end", render: (r) => date(r.contract_end) }, { key: "c", label: "Class", render: (r) => <Badge value={r.classification} /> }]} />}</Async>

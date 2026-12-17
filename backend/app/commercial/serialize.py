@@ -3,6 +3,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.services import competition
 from app.models import (
     BusinessUnit, Capability, LeadershipValidation, LifecycleTransition, OpportunityHypothesis, OpportunityScore, PursuitPlan, ServicePractice,
     WhitespaceCandidate,
@@ -41,6 +42,10 @@ def hypothesis_out(db: Session, h: OpportunityHypothesis, *, financial: bool, de
          "score": score_out(sc) if detail else ({"effective_priority": sc.effective_priority, "commercial_attractiveness": sc.commercial_attractiveness,
                                                   "evidence_confidence": sc.evidence_confidence, "right_to_win": sc.right_to_win, "status": sc.status,
                                                   "scoring_coverage": sc.scoring_coverage} if sc else None),
+         "offerings": [{"id": m["offering_id"], "name": m["name"], "offering_type": m["offering_type"], "score": m["score"]}
+                       for m in h.offering_matches or []],
+         "engagement_formats": [r["title"] for r in h.engagement_recommendations or []],
+         "immersion_days": [r for r in h.engagement_recommendations or [] if "immersion" in (r.get("format") or "").lower()],
          "next_action": h.next_action, "updated_at": h.updated_at.isoformat() if h.updated_at else None}
     if detail:
         caps = [db.get(Capability, c) for c in h.capability_ids or []]
@@ -48,6 +53,9 @@ def hypothesis_out(db: Session, h: OpportunityHypothesis, *, financial: bool, de
             "business_problem": h.business_problem, "priority_id": h.priority_id, "triggering_signal_ids": h.triggering_signal_ids,
             "related_crm_opportunity_ids": h.related_crm_opportunity_ids, "solution_summary": h.solution_summary,
             "capabilities": [{"id": c.id, "name": c.name, "classification": c.classification, "maturity": c.maturity, "is_ai": c.is_ai} for c in caps if c],
+            "offering_matches": h.offering_matches or [], "engagement_recommendations": h.engagement_recommendations or [],
+            "competitive_context": competition.hypothesis_context(db, h.account_id, h.business_unit_id, h.practice_id,
+                                                                  h.related_crm_opportunity_ids or []),
             "expected_outcomes": h.expected_outcomes, "supporting_evidence_ids": h.supporting_evidence_ids,
             "contradicting_evidence_ids": h.contradicting_evidence_ids, "assumptions": h.assumptions, "risks": h.risks,
             "required_validation": h.required_validation, "validation_findings": h.validation_findings,

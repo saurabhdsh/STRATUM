@@ -49,6 +49,10 @@ export function Opportunity() {
               <Row k="Solution hypothesis">{o.solution_summary || "—"}</Row>
               <Row k="TCS presence"><Badge value={o.tcs_presence} /></Row>
               <Row k="Capabilities">{o.capabilities?.length ? o.capabilities.map((c: any) => <span key={c.id} className="mr-2">{c.name} <Badge value={c.classification} /></span>) : "None matched"}</Row>
+              <Row k="TCS offerings">{o.offerings?.length ? o.offerings.map((x: any) => <span key={x.id} className="mr-2">{x.name} <Badge value={x.offering_type} /></span>) : "None matched yet"}</Row>
+              <Row k="Immersion Days">{o.immersion_days?.length ? <ul className="list-disc pl-4">{o.immersion_days.map((r: any, i: number) => <li key={i}>{r.title}</li>)}</ul>
+                : o.engagement_recommendations?.length ? <ul className="list-disc pl-4">{o.engagement_recommendations.map((r: any, i: number) => <li key={i}>{r.title}</li>)}</ul>
+                : "None suggested yet"}</Row>
               <Row k="Expected outcomes">{o.expected_outcomes?.length ? <ul className="list-disc pl-4">{o.expected_outcomes.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul> : "—"}</Row>
               <Row k="Commercial potential">{o.value?.withheld ? "Withheld (no financial access)" : o.value?.low ? `${o.value.currency} ${o.value.low}–${o.value.high} ${o.value.period ?? ""} · ${label(o.value.classification)} · method: ${o.value.method}` : <span className="text-muted">Unknown. No defensible estimate has been recorded.</span>}</Row>
               <Row k="Assumptions">{o.assumptions?.length ? <ul className="list-disc pl-4">{o.assumptions.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul> : "—"}</Row>
@@ -74,6 +78,60 @@ export function Opportunity() {
               { key: "capability", label: "Capability" }, { key: "practice", label: "Practice" }, { key: "score", label: "Fit", align: "right", render: (r) => num(r.score * 100, 0) },
               { key: "explanation", label: "Why", render: (r) => <span className="text-xs">{r.explanation}{r.gaps?.length ? ` Gaps: ${r.gaps.join("; ")}` : ""}</span> },
               { key: "classification", label: "", render: (r) => <Badge value={r.classification} /> }]} /> : <div className="text-xs text-muted">No approved capability matched this problem.</div>}
+          </Card>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card title="TCS offerings & Immersion Days" subtitle="Mapped from the approved/illustrative offerings catalog (Weave, KEEL, ArchIQ, QEVAL, …).">
+            {o.offering_matches?.length ? <Table dense rows={o.offering_matches} rowKey={(r) => r.offering_id} columns={[
+              { key: "name", label: "Offering" }, { key: "offering_type", label: "Type", render: (r) => label(r.offering_type) },
+              { key: "score", label: "Fit", align: "right", render: (r) => num(r.score * 100, 0) },
+              { key: "explanation", label: "Why", render: (r) => <span className="text-xs">{r.explanation}{r.gaps?.length ? ` Gaps: ${r.gaps.join("; ")}` : ""}</span> },
+            ]} /> : <div className="text-xs text-muted">No offerings matched. Re-run whitespace discovery after catalog updates.</div>}
+            {(o.engagement_recommendations?.length > 0) && (
+              <div className="mt-3 border-t border-line pt-3">
+                <div className="mb-1 text-xs font-medium">Suggested Immersion / engagement formats</div>
+                <ul className="list-disc space-y-1 pl-4 text-[13px]">{o.engagement_recommendations.map((r: any, i: number) => (
+                  <li key={i}><span className="font-medium">{r.title}</span><div className="text-xs text-muted">{r.explanation}</div></li>))}</ul>
+              </div>
+            )}
+          </Card>
+          <Card title="Competitive context" subtitle="Account-recorded incumbents plus illustrative market upper hands for key rivals.">
+            {o.competitive_context ? (
+              <div className="space-y-3 text-[13px]">
+                <div className="flex flex-wrap gap-1.5"><Badge value={o.competitive_context.status} />
+                  {o.competitive_context.note && <span className="text-xs text-muted">{o.competitive_context.note}</span>}</div>
+                {(o.competitive_context.same_cell?.length > 0 || o.competitive_context.same_business_unit?.length > 0) && (
+                  <div>
+                    <div className="mb-1 text-xs font-medium">Recorded at this account</div>
+                    <ul className="list-disc pl-4 text-xs">
+                      {[...(o.competitive_context.same_cell ?? []), ...(o.competitive_context.same_business_unit ?? [])].map((c: any) => (
+                        <li key={c.id}>{c.competitor} · {label(c.relationship)} · {c.classification}{c.contract_end ? ` · ends ${c.contract_end}` : ""}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {o.competitive_context.crm_named?.length > 0 && (
+                  <div>
+                    <div className="mb-1 text-xs font-medium">Named on related CRM</div>
+                    <ul className="list-disc pl-4 text-xs">{o.competitive_context.crm_named.map((c: any, i: number) => (
+                      <li key={i}>{c.competitor} on {c.crm_id} ({c.stage})</li>))}</ul>
+                  </div>
+                )}
+                <div>
+                  <div className="mb-1 text-xs font-medium">Key competitor upper hands</div>
+                  <ul className="space-y-2">
+                    {(o.competitive_context.key_competitors ?? []).slice(0, 5).map((c: any) => (
+                      <li key={c.name} className="rounded border border-line p-2">
+                        <div className="flex items-center justify-between gap-2"><span className="font-medium">{c.name}</span>
+                          <Badge value={c.account_recorded ? "on account" : "market note"} /></div>
+                        <ul className="mt-1 list-disc pl-4 text-xs text-muted">{(c.upper_hands ?? []).slice(0, 3).map((u: string, i: number) => <li key={i}>{u}</li>)}</ul>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ) : <div className="text-xs text-muted">Competitive context unavailable.</div>}
           </Card>
         </div>
 

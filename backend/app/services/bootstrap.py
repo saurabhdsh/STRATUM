@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.security import hash_password
 from app.models import (
-    Capability, IntegrationConfig, OntologyClass, OntologyRelationship, RoleDef, ScoringPolicy, ServicePractice,
+    Capability, Competitor, IntegrationConfig, Solution, OntologyClass, OntologyRelationship, RoleDef, ScoringPolicy, ServicePractice,
     StageMapping, User, ValidationQuestionTemplate,
 )
 from app.services import reference_data as ref
@@ -21,9 +21,14 @@ def seed_reference_data(db: Session) -> dict:
         created[k] = created.get(k, 0) + 1
 
     for name, desc in ref.ROLES.items():
-        if not db.get(RoleDef, name):
-            db.add(RoleDef(name=name, description=desc, permissions=sorted(ROLE_PERMISSIONS.get(name, set()))))
+        perms = sorted(ROLE_PERMISSIONS.get(name, set()))
+        role = db.get(RoleDef, name)
+        if not role:
+            db.add(RoleDef(name=name, description=desc, permissions=perms))
             bump("roles")
+        elif role.permissions != perms or role.description != desc:
+            role.permissions, role.description = perms, desc
+            bump("roles_updated")
     db.flush()
 
     for raw, (norm, qual, is_open) in ref.DEFAULT_STAGE_MAPPINGS.items():
@@ -62,6 +67,26 @@ def seed_reference_data(db: Session) -> dict:
                               industries=["Life Sciences and Healthcare"], maturity="established",
                               classification="illustrative", catalog_version="illustrative-v1"))
             bump("capabilities")
+
+    # offerings and competitor reference list: insert missing names; upgrade empty placeholders only (never overwrite admin edits)
+    existing_offerings = {o.name.lower(): o for o in db.scalars(select(Solution))}
+    for o in ref.SEED_OFFERINGS:
+        cur = existing_offerings.get(o["name"].lower())
+        if not cur:
+            db.add(Solution(catalog_version="illustrative-v1", **o))
+            bump("offerings")
+        elif (not (cur.description or "").strip()) and o.get("description") and cur.classification in ("placeholder", "illustrative"):
+            for k, v in o.items():
+                if k == "name":
+                    continue
+                setattr(cur, k, v)
+            cur.catalog_version = "illustrative-v1"
+            bump("offerings_upgraded")
+    have = {n.lower() for n in db.scalars(select(Competitor.name))}
+    for name, aliases in ref.REFERENCE_COMPETITORS:
+        if name.lower() not in have:
+            db.add(Competitor(name=name, aliases=aliases, origin="reference_list"))
+            bump("competitors")
 
     if not db.scalar(select(ScoringPolicy).where(ScoringPolicy.name == ref.DEFAULT_SCORING_POLICY["name"])):
         pol = ref.DEFAULT_SCORING_POLICY

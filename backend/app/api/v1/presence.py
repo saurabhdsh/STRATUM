@@ -74,26 +74,17 @@ def create_engagement(account_id: str, body: dict, user: User = CurrentUser, db:
 
 @router.get("/competitors")
 def competitors(account_id: str, user: User = CurrentUser, db: Session = DB):
+    """Competitor presence records for this account (see /accounts/{id}/competitors/landscape for the full view)."""
+    from app.services import competition
     require_account(db, user, account_id)
     names = {c.id: c.name for c in db.scalars(select(Competitor))}
-    return [{"id": c.id, "competitor": names.get(c.competitor_id), "business_unit_id": c.business_unit_id, "practice_id": c.practice_id,
-             "description": c.description, "contract_end": c.contract_end.isoformat() if c.contract_end else None,
-             "classification": c.classification} for c in db.scalars(select(CompetitorPresence).where(CompetitorPresence.account_id == account_id))]
+    bus = {b.id: b.name for b in db.scalars(select(BusinessUnit).where(BusinessUnit.account_id == account_id))}
+    prs = {p.id: p.name for p in db.scalars(select(ServicePractice))}
+    return [competition.presence_out(c, names, bus, prs, date.today())
+            for c in db.scalars(select(CompetitorPresence).where(CompetitorPresence.account_id == account_id))]
 
 
 @router.post("/competitors", status_code=201)
 def add_competitor(account_id: str, body: dict, user: User = CurrentUser, db: Session = DB):
-    require_account(db, user, account_id, AccessLevel.WRITE)
-    name = body["competitor"].strip()[:200]
-    comp = db.scalar(select(Competitor).where(Competitor.name == name)) or Competitor(name=name)
-    db.add(comp)
-    db.flush()
-    cp = CompetitorPresence(account_id=account_id, competitor_id=comp.id, business_unit_id=body.get("business_unit_id"),
-                            practice_id=body.get("practice_id"), description=body.get("description", ""),
-                            contract_end=date.fromisoformat(body["contract_end"]) if body.get("contract_end") else None,
-                            classification=body.get("classification", "unverified"))
-    db.add(cp)
-    db.flush()
-    audit.record(db, "competitor_presence.create", "competitor_presence", cp.id, actor_id=user.id, account_id=account_id, payload=body)
-    db.commit()
-    return {"id": cp.id}
+    from app.api.v1.competition import add_presence
+    return add_presence(account_id, body, user, db)

@@ -416,6 +416,99 @@ def kpis(db, g, p: NoParams) -> ToolResult:
                       notes=["AI-assisted pipeline is an association, not proof of causation."])
 
 
+class CompetitorParams(BaseModel):
+    competitor: str | None = Field(None, description="competitor name or alias; omit for the whole landscape")
+    business_unit_id: str | None = None
+
+
+@tool("competitor_landscape", "Competitors at the account: recorded incumbents/presence by BU and practice, renewal windows, CRM opportunities "
+      "naming each competitor (open/won/lost), and mentions in account documents. Never infers competitor revenue or share.", CompetitorParams,
+      ["how are competitors doing", "where is accenture present", "who are the incumbents", "competitive landscape", "which competitors do we face",
+       "where can we displace an incumbent", "competitor renewal windows", "win rate against competitors"], numeric=True)
+def competitor_landscape(db, g, p: CompetitorParams) -> ToolResult:
+    from app.services import competition
+    land = competition.landscape(db, g.account_id, g)
+    comps = land["competitors"]
+    if p.competitor:
+        c = competition.resolve(db, p.competitor)
+        comps = [x for x in comps if c and x["id"] == c.id]
+        if not comps:
+            return ToolResult(tool="competitor_landscape", account_id=g.account_id, empty=True,
+                              notes=[f"'{p.competitor}' is not in the competitor registry."])
+    bus, _ = _names(db, g.account_id)
+    if p.business_unit_id:
+        bn = bus.get(p.business_unit_id)
+        comps = [{**x, "presence": [pp for pp in x["presence"] if pp["business_unit_id"] == p.business_unit_id],
+                  "crm": {**x["crm"], "records": [r for r in x["crm"]["records"] if r["business_unit_id"] == p.business_unit_id]}}
+                 for x in comps if bn in x["business_units"]]
+    recorded = [x for x in comps if x["status"] == "data_recorded"]
+    rows = []
+    for x in recorded[:MAX_ROWS]:
+        cr = x["crm"]
+        wr = cr["tcs_win_rate"]
+        rows.append([x["name"], len(x["presence"]), ", ".join(x["business_units"]) or "-", x["renewal_windows"], cr["opportunities"],
+                     cr["open"], f"{cr['won']}/{cr['lost']}", f"{wr['numerator']}/{wr['denominator']}" if wr else "n/a", len(x["mentions"])])
+    notes = list(land["notes"])
+    unknown = [x["name"] for x in comps if x["status"] != "data_recorded"]
+    if unknown:
+        notes.append("No account data recorded (unknown, not absent) for: " + ", ".join(unknown[:15]))
+    detail = []
+    for x in recorded[:5]:
+        for pp in x["presence"]:
+            detail.append({"type": "competitor_presence", "id": pp["id"], "competitor": x["name"], "business_unit": pp["business_unit"],
+                           "practice": pp["practice"], "relationship": pp["relationship"], "contract_end": pp["contract_end"],
+                           "classification": pp["classification"]})
+        for m in x["mentions"][:3]:
+            detail.append({"type": "passage" if m["kind"] == "document" else "business_signal", "id": m.get("passage_id") or m.get("signal_id"),
+                           "title": m["title"], "excerpt": m["excerpt"][:300], "competitor": x["name"]})
+    return ToolResult(tool="competitor_landscape", account_id=g.account_id, data={"summary": land["summary"], "competitors": len(recorded)},
+                      table={"title": "Competitive landscape (recorded data only)",
+                             "columns": ["competitor", "presence records", "business units", "renewal windows", "crm opps naming", "open",
+                                         "TCS won/lost", "TCS win rate", "document mentions"], "rows": rows},
+                      sources=detail, notes=notes, empty=not rows)
+
+
+class OfferingParams(BaseModel):
+    offering: str | None = Field(None, description="TCS offering name (e.g. a platform or Immersion Day); omit for all offerings")
+    business_unit_id: str | None = None
+
+
+@tool("offering_positioning", "Where TCS offerings (platforms/IP, accelerators, solutions, engagement formats like Immersion Day) fit this "
+      "account: matched opportunity hypotheses per business unit and catalog gaps.", OfferingParams,
+      ["where can we position our platforms", "which opportunities fit our offerings", "where should we run an immersion day",
+       "tcs offerings for this account", "which business units need our platform", "offering fit"], numeric=False)
+def offering_positioning(db, g, p: OfferingParams) -> ToolResult:
+    from app.models import Solution
+    from app.ingestion.normalize import norm_text
+    offs = list(db.scalars(select(Solution)))
+    if p.offering:
+        on = norm_text(p.offering)
+        offs = [o for o in offs if on in {norm_text(x) for x in [o.name, *(o.aliases or [])]} or norm_text(o.name) in on]
+        if not offs:
+            return ToolResult(tool="offering_positioning", account_id=g.account_id, empty=True, notes=[f"'{p.offering}' is not in the offerings catalog."])
+    ids = {o.id for o in offs}
+    bus, _ = _names(db, g.account_id)
+    rows, srcs = [], []
+    q = select(OpportunityHypothesis).where(OpportunityHypothesis.account_id == g.account_id, OpportunityHypothesis.duplicate_of.is_(None))
+    if p.business_unit_id:
+        q = q.where(OpportunityHypothesis.business_unit_id == p.business_unit_id)
+    for h in db.scalars(q):
+        for m in h.offering_matches or []:
+            if m["offering_id"] in ids:
+                rec = next((r["title"] for r in h.engagement_recommendations or [] if r["for_offering_id"] == m["offering_id"]), "-")
+                rows.append([m["name"], h.code, h.title, bus.get(h.business_unit_id, "-"), round(m["score"], 2), rec])
+                srcs.append({"type": "opportunity_hypothesis", "id": h.id, "code": h.code, "label": "AI hypothesis - not CRM pipeline"})
+    rows.sort(key=lambda r: -r[4])
+    gaps = [o.name for o in offs if o.offering_type != "engagement_format" and not (o.approved and (o.description or "").strip())]
+    notes = ["Matches are AI hypotheses against the offerings catalog, not CRM pipeline."]
+    if gaps:
+        notes.append("Not matchable until an approved description is supplied: " + ", ".join(gaps))
+    return ToolResult(tool="offering_positioning", account_id=g.account_id, data={"matches": len(rows), "catalog_gaps": gaps},
+                      table={"title": "TCS offering positioning", "columns": ["offering", "hypothesis", "title", "business_unit", "match score",
+                                                                              "recommended session"], "rows": rows[:MAX_ROWS]},
+                      sources=srcs[:MAX_ROWS], notes=notes, empty=not rows)
+
+
 def run_tool(db, grant: AccountGrant, name: str, params: dict) -> ToolResult:
     t = TOOLS[name]
     p = t.params.model_validate(params or {})

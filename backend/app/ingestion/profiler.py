@@ -37,6 +37,8 @@ FIELDS: dict[str, tuple[list[str], str]] = {
     "close_date": (["close date", "expected close date", "closing date", "decision date", "expected close", "close month",
                     "target close", "close quarter"], "date"),
     "owner": (["owner", "opportunity owner", "account owner", "client partner", "deal owner", "sales owner", "pursuit lead"], "text"),
+    "competitor": (["competitor", "competitors", "primary competitor", "main competitor", "key competitor", "competition", "incumbent",
+                    "incumbent vendor", "competing vendor", "competitor name"], "text"),
     "snapshot_date": (["snapshot date", "as of", "as of date", "report date", "extract date", "data as of"], "date"),
     "bu_mapping_confidence": (["mapping confidence", "confidence", "bu mapping confidence", "bu confidence", "match confidence",
                                "mapping quality"], "confidence"),

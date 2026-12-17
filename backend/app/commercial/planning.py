@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.db import utcnow
 from app.core.errors import DomainError, NotFound
 from app.models import BusinessUnit, Capability, Executive, OpportunityHypothesis, PursuitAction, PursuitPlan, ServicePractice
-from app.services import audit
+from app.services import audit, competition
 
 PHASES = [("first_engagement", 0, 30), ("opportunity_creation", 31, 45), ("qualification", 46, 60)]
 DEFAULT_QUALIFICATION_CRITERIA = ["Executive sponsor confirmed", "Budget identified", "Timing and decision date agreed",
@@ -33,18 +33,35 @@ def generate_plan(db: Session, h: OpportunityHypothesis, user_id: str | None, st
                                                     Executive.classification.in_(["source_backed", "human_validated"]))))
     sponsor = f"person:{execs[0].full_name}" if execs else f"role:{bu_name} business leader (to be identified)"
     problem = h.business_problem.split(".")[0][:160] if h.business_problem else h.title
+    offering = (h.offering_matches or [{}])[0].get("name")
+    sessions = h.engagement_recommendations or []
+    comp = competition.hypothesis_context(db, h.account_id, h.business_unit_id, h.practice_id, h.related_crm_opportunity_ids or [])
+    incumbents = [f"{p['competitor']}" + (f" (contract ends {p['contract_end']})" if p["contract_end"] else "")
+                  for p in comp["same_cell"] if p["relationship"] in ("incumbent", "competing_bid")]
+    incumbents += [f"{c['competitor']} (named on {c['crm_id']})" for c in comp["crm_named"]]
     actions = [
         ("first_engagement", f"Confirm the problem '{problem}' with {bu_name} stakeholders", sponsor, 7, False),
         ("first_engagement", f"Map stakeholder roles and access path for {bu_name}", "role:Client partner", 10, False),
         ("first_engagement", f"Validate current TCS presence in {bu_name} x {practice}", "role:Account leader", 14, False),
-        ("first_engagement", f"Hold discovery session aligning {cap_name} to the stated priority", sponsor, 25, False),
+        ("first_engagement", f"Hold discovery session aligning {cap_name}{f' and {offering}' if offering else ''} to the stated priority", sponsor, 25, False),
         ("opportunity_creation", f"Draft solution hypothesis and target outcomes for {cap_name}", f"role:{practice} solution lead", 35, False),
         ("opportunity_creation", "Run value workshop and build preliminary business case (assumptions documented)", "role:Account leader", 40, False),
-        ("opportunity_creation", "Demonstrate relevant accelerator / reference engagement", f"role:{practice} solution lead", 44, False),
     ]
+    if sessions:
+        for r in sessions:
+            actions.append(("opportunity_creation", f"Run {r['title']} (format and agenda to be confirmed by the account team)",
+                            f"role:{practice} solution lead", 38, False))
+    else:
+        actions.append(("opportunity_creation", f"Demonstrate {offering or 'relevant accelerator / reference engagement'}",
+                        f"role:{practice} solution lead", 44, False))
+    if incumbents:
+        actions.append(("opportunity_creation", "Assess competitive position against recorded incumbents/competitors: " + "; ".join(incumbents[:4]),
+                        "role:Account leader", 42, False))
     for i, crit in enumerate(qualification_criteria or DEFAULT_QUALIFICATION_CRITERIA):
         actions.append(("qualification", crit, "role:Account leader", 48 + i * 2, True))
     actions.append(("qualification", "Review against CRM qualification criteria and decide on CRM progression", "role:Account leader", 60, True))
+    order = {p: i for i, (p, _, _) in enumerate(PHASES)}
+    actions.sort(key=lambda a: (order[a[0]], a[3]))
     version = 1 + len(list(db.scalars(select(PursuitPlan).where(PursuitPlan.hypothesis_id == h.id))))
     plan = PursuitPlan(hypothesis_id=h.id, account_id=h.account_id, start_date=start, status="proposed", owner_user_id=h.owner_user_id,
                        generation_method="template", version=version)

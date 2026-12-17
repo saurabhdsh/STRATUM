@@ -16,6 +16,7 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
+from app.services.competition import split_names
 from app.ingestion.normalize import (
     extract_crm_id, is_blank, norm_text, parse_amount, parse_confidence, parse_currency, parse_date, parse_qualification,
 )
@@ -142,7 +143,7 @@ def transform(account_id: str, filename: str, grids: dict[str, Grid], mappings: 
             if grp is None:
                 grp = groups[crm_id] = {
                     "crm_id": crm_id, "id_resolution": id_resolution, "names": set(), "raw_bus": [], "amounts": [], "raw_amounts": [],
-                    "currencies": set(), "raw_stages": set(), "raw_quals": set(), "closes": set(), "owners": set(),
+                    "currencies": set(), "raw_stages": set(), "raw_quals": set(), "closes": set(), "owners": set(), "competitors": [],
                     "src_confs": [], "practices": {}, "lineage": [], "row_sigs": set(),
                     "amount_type": {"tcv": "tcv", "acv": "acv"}.get(amount_col or "", "unspecified"),
                 }
@@ -175,6 +176,9 @@ def transform(account_id: str, filename: str, grids: dict[str, Grid], mappings: 
                 grp["closes"].add(close)
             if not is_blank(_cell(row, idx.get("owner"))):
                 grp["owners"].add(str(_cell(row, idx.get("owner"))).strip())
+            for cn in split_names(_cell(row, idx.get("competitor"))):
+                if cn not in grp["competitors"]:
+                    grp["competitors"].append(cn)
             if src_conf is not None:
                 grp["src_confs"].append(src_conf)
             if alloc_err:
@@ -300,6 +304,7 @@ def transform(account_id: str, filename: str, grids: dict[str, Grid], mappings: 
             "raw_amount": gdata["raw_amounts"][0] if gdata["raw_amounts"] else None,
             "currency": currency, "close_date": min(gdata["closes"]).isoformat() if gdata["closes"] else None,
             "owner": sorted(gdata["owners"])[0] if gdata["owners"] else None, "practices": practices, "lineage": gdata["lineage"],
+            "competitors": gdata["competitors"],
         })
     stats["opportunities"] = len(opportunities)
     stats["practice_mappings"] = sum(len(o["practices"]) for o in opportunities)

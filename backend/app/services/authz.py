@@ -17,7 +17,7 @@ _LEVEL_RANK = {AccessLevel.READ: 1, AccessLevel.WRITE: 2, AccessLevel.LEAD: 3}
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     Role.ADMIN: {"admin", "accounts:create", "catalog:write", "policy:approve", "agents:run", "ingest", "export"},
-    Role.ACCOUNT_LEADER: {"agents:run", "ingest", "export", "policy:propose"},
+    Role.ACCOUNT_LEADER: {"accounts:create", "agents:run", "ingest", "export", "policy:propose"},
     Role.ACCOUNT_MEMBER: {"agents:run", "ingest", "export"},
     Role.PRACTICE_HEAD: {"agents:run", "export", "catalog:write"},
     Role.ANALYST: {"agents:run", "ingest", "export"},
