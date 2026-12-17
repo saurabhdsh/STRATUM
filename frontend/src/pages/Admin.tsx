@@ -149,30 +149,32 @@ function Taxonomy() {
   );
 }
 
-function Scoring() {
+export function Scoring() {
   const qc = useQueryClient();
+  const { can, me } = useApp();
   const q = useQuery({ queryKey: ["policies"], queryFn: () => api.get<any[]>("/api/v1/scoring/policies") });
   const [weights, setWeights] = useState<Record<string, number>>();
-  const active = q.data?.find((x) => x.status === "active") ?? q.data?.[q.data.length - 1];
+  const active = q.data?.find((x) => x.is_active) ?? q.data?.[q.data.length - 1];
   const w = weights ?? active?.weights ?? {};
-  const propose = useMutation({ mutationFn: () => api.post("/api/v1/scoring/policies", {}, { weights: w, notes: "Proposed from Administration" }), onSuccess: () => { setWeights(undefined); qc.invalidateQueries({ queryKey: ["policies"] }); } });
-  const approve = useMutation({ mutationFn: (id: string) => api.post("/api/v1/scoring/policies/{pid}/approve", { pid: id }, {}), onSuccess: () => qc.invalidateQueries({ queryKey: ["policies"] }) });
+  const canPropose = can("policy:propose") || me?.user.role === "admin";
+  const propose = useMutation({ mutationFn: () => api.post("/api/v1/scoring/policies", {}, { weights: w, notes: "Proposed in STRATUM UI" }), onSuccess: () => { setWeights(undefined); qc.invalidateQueries({ queryKey: ["policies"] }); } });
+  const approve = useMutation({ mutationFn: (id: string) => api.post("/api/v1/scoring/policies/{pid}/approve", { pid: id }, {}), onSuccess: () => { qc.invalidateQueries({ queryKey: ["policies"] }); qc.invalidateQueries({ queryKey: ["hyps"] }); } });
   const total = Object.values(w).reduce((a: number, b: any) => a + Number(b), 0);
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card title="Scoring policies" subtitle="Versioned. A proposal takes effect only after approval; scores recompute reproducibly.">
-        <Async q={q}>{(d) => <Table dense rows={d} columns={[{ key: "version", label: "Version" }, { key: "status", label: "Status", render: (r) => <Badge value={r.status} /> },
+      <Card title="Scoring policies" subtitle="Versioned. A draft takes effect only after an authorized approval; scores then recompute reproducibly.">
+        <Async q={q}>{(d) => <Table dense rows={d} columns={[{ key: "version", label: "Version" }, { key: "status", label: "Status", render: (r) => <span className="flex gap-1"><Badge value={r.status} />{r.is_active && <Badge value="active" />}</span> },
           { key: "w", label: "Weights", render: (r) => <span className="text-[11px]">{Object.entries(r.weights).map(([k, v]) => `${label(k)} ${v}`).join(" · ")}</span> },
-          { key: "a", label: "", render: (r) => (r.status === "proposed" ? <Button size="sm" onClick={() => approve.mutate(r.id)}>Approve</Button> : null) }]} />}</Async>
+          { key: "a", label: "", render: (r) => (r.status === "draft" && can("policy:approve") ? <Button size="sm" onClick={() => approve.mutate(r.id)}>Approve</Button> : r.status === "draft" ? <span className="text-[11px] text-muted">awaiting approval</span> : null) }]} />}</Async>
         {approve.error ? <ErrorView error={approve.error} /> : null}
       </Card>
-      <Card title="Propose new weights">
+      {canPropose ? <Card title="Propose new weights" subtitle="Weights must cover the same factors, be non-negative and sum to exactly 100.">
         <div className="space-y-2">{Object.entries(w).map(([k, v]: any) => (
-          <label key={k} className="grid grid-cols-[1fr_80px] items-center gap-2 text-[13px]">{label(k)}<input type="number" step="1" min="0" className={inputCls} value={v} onChange={(e) => setWeights({ ...w, [k]: Number(e.target.value) })} /></label>))}</div>
-        <div className="mt-2 text-xs text-muted">Total {total}. Weights are normalized server-side.</div>
-        <Button variant="primary" onClick={() => propose.mutate()} disabled={!weights || propose.isPending}>Propose policy</Button>
-        {propose.error ? <ErrorView error={propose.error} /> : null}
-      </Card>
+          <label key={k} className="grid grid-cols-[1fr_80px] items-center gap-2 text-[13px]">{label(k)}<input type="number" step="1" min="0" aria-label={`Weight ${label(k)}`} className={inputCls} value={v} onChange={(e) => setWeights({ ...w, [k]: Number(e.target.value) })} /></label>))}</div>
+        <div className={`mt-2 text-xs ${total === 100 ? "text-muted" : "text-absent"}`}>Total {total} / 100</div>
+        <Button variant="primary" onClick={() => propose.mutate()} disabled={!weights || total !== 100 || propose.isPending}>Propose policy</Button>
+        {propose.error ? <ErrorView error={propose.error} /> : propose.isSuccess ? <div className="mt-1 text-xs text-verified">Draft created; an approver must activate it.</div> : null}
+      </Card> : <Notice>Proposing weights requires the policy:propose permission (account leaders).</Notice>}
     </div>
   );
 }
@@ -228,7 +230,7 @@ function Schedules({ accounts }: { accounts: any[] }) {
   return (
     <Card title="Continuous intelligence schedules" subtitle="Scheduled runs execute only while the backend worker is running and use the requester's current permissions.">
       <Async q={q}>{(d) => <Table dense rows={d} columns={[{ key: "a", label: "Account", render: (r) => accounts.find((a) => a.id === r.account_id)?.name ?? r.account_id }, { key: "workflow", label: "Workflow", render: (r) => label(r.workflow) },
-        { key: "interval_minutes", label: "Every (min)", align: "right" }, { key: "e", label: "Enabled", render: (r) => (r.enabled ? "yes" : "no") }, { key: "n", label: "Next run", render: (r) => date(r.next_run_at) }]} />}</Async>
+        { key: "interval_minutes", label: "Every (min)", align: "right" }, { key: "e", label: "Enabled", render: (r) => (r.enabled ? "yes" : "no") }, { key: "n", label: "Last run", render: (r) => (r.last_run_at ? date(r.last_run_at) : "never") }]} />}</Async>
       <form className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
         <Field label="Account"><select required className={inputCls} value={f.account_id} onChange={(e) => setF({ ...f, account_id: e.target.value })}><option value="">—</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
         <Field label="Workflow"><select className={inputCls} value={f.workflow} onChange={(e) => setF({ ...f, workflow: e.target.value })}>{(cat.data?.workflows ?? []).map((w: any) => <option key={w.name} value={w.name}>{label(w.name)}</option>)}</select></Field>

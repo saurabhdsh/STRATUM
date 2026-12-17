@@ -7,7 +7,7 @@ from fastapi import APIRouter, File, Form, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import DB, CurrentUser
+from app.api.deps import DB, CurrentUser, limiter
 from app.core.errors import NotFound
 from app.knowledge import evidence as ev_svc
 from app.knowledge.documents import ingest_document
@@ -40,6 +40,7 @@ async def upload_document(account_id: str, file: UploadFile = File(...), title: 
                           access_scope: str = Form("account"), publication_date: date | None = Form(None), credibility: float | None = Form(None),
                           is_synthetic: bool = Form(False), user: User = CurrentUser, db: Session = DB):
     require_account(db, user, account_id, AccessLevel.WRITE)
+    limiter.check(f"upload:{user.id}", 30)
     if access_scope not in ("account", "restricted"):
         access_scope = "account"
     data = await file.read()
@@ -53,6 +54,7 @@ async def upload_document(account_id: str, file: UploadFile = File(...), title: 
 def document_from_url(account_id: str, body: dict, user: User = CurrentUser, db: Session = DB):
     """Fetch an approved public URL (SSRF-hardened) and register it as an external source document."""
     require_account(db, user, account_id, AccessLevel.WRITE)
+    limiter.check(f"fetch:{user.id}", 20)
     f = fetch_url(str(body.get("url", "")))
     name = f.final_url.rsplit("/", 1)[-1] or "page"
     if f.content_type in ("text/html", "application/xhtml+xml") and not name.endswith((".html", ".htm")):

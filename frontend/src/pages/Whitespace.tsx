@@ -6,11 +6,14 @@ import { useAcct } from "../components/AppContext";
 import { SpecChart } from "../components/Chart";
 import { Async, Badge, Button, Card, Empty, ErrorView, Notice, PageHeader, Table, Tabs, cx, inputCls } from "../components/ui";
 import { label, num } from "../lib/format";
+import { useApp } from "../components/AppContext";
+import { Scoring } from "./Admin";
 
 const CLASSES = ["presence", "capability", "strategic", "competitive", "expansion", "pipeline", "conversion", "ai_transformation", "unknown_coverage"];
 
 export function Whitespace() {
   const { accountId, p } = useAcct();
+  const { can } = useApp();
   const nav = useNavigate();
   const qc = useQueryClient();
   const [view, setView] = useState("ranked");
@@ -44,8 +47,9 @@ export function Whitespace() {
       </div>
       <Tabs value={view} onChange={setView} tabs={[{ id: "ranked", label: "Ranked" }, { id: "matrix", label: "Value vs right-to-win" }, { id: "incomplete", label: "Incomplete scoring" },
         { id: "low_confidence", label: "Low confidence" }, { id: "unresolved_coverage", label: "Unresolved coverage" }, { id: "candidates", label: "Raw candidates" },
-        { id: "compare", label: `Compare (${sel.length})` }]} />
-      {view === "matrix" ? (
+        { id: "compare", label: `Compare (${sel.length})` }, ...(can("policy:propose") || can("policy:approve") ? [{ id: "policy", label: "Scoring policy" }] : [])]} />
+      {view === "policy" && <Scoring />}
+      {view === "policy" ? null : view === "matrix" ? (
         <Card title="Commercial attractiveness vs right to win" subtitle="Scored hypotheses only; unscored factors are not plotted as zero.">
           <SpecChart spec={{ type: "scatter", title: "Commercial attractiveness vs right to win", points: items.filter((h) => h.score).map((h) => ({ x: h.score.commercial_attractiveness, y: h.score.right_to_win, label: h.code })) }} />
           <p className="text-xs text-muted">{items.filter((h) => h.score?.commercial_attractiveness != null && h.score?.right_to_win != null).length} of {items.length} hypotheses have both factors.</p>

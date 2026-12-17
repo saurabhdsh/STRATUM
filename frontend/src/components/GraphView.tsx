@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { ReactFlow, Background, Controls, MiniMap, type Edge, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-const ORDER = ["Customer", "BusinessUnit", "BusinessFunction", "Executive", "StrategicPriority", "BusinessTrigger", "BusinessProblem", "Opportunity",
+const ORDER = ["Customer", "BusinessUnit", "BusinessFunction", "CustomerExecutive", "StrategicPriority", "BusinessTrigger", "BusinessProblem", "Opportunity",
   "CrmOpportunity", "ExistingEngagement", "Capability", "ServicePractice", "Competitor", "Evidence"];
 const COLORS: Record<string, string> = { Customer: "#111827", BusinessUnit: "#1f4fd1", StrategicPriority: "#13795b", BusinessProblem: "#a15c07",
   Opportunity: "#6d3fc0", Capability: "#0f766e", ServicePractice: "#5b6474", CrmOpportunity: "#13795b", BusinessTrigger: "#b42318" };

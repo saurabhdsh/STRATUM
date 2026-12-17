@@ -9,7 +9,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.agents import orchestrator as orch
-from app.api.deps import DB, CurrentUser
+from app.api.deps import DB, CurrentUser, limiter
 from app.core.db import SessionLocal
 from app.core.errors import NotFound
 from app.llm.gateway import Gateway
@@ -59,6 +59,7 @@ def _get_run(db, user, account_id, run_id, level=AccessLevel.READ):
 def start(account_id: str, body: dict, user: User = CurrentUser, db: Session = DB):
     g = require_account(db, user, account_id, AccessLevel.WRITE)
     require_permission(user, "agents:run")
+    limiter.check(f"agents:{user.id}", 20)
     r = orch.start_run(db, account_id=account_id, workflow=body.get("workflow", "full_refresh"), params=body.get("params") or {}, grant=g,
                        user_id=user.id, budget_usd=body.get("budget_usd"))
     return _run_out(db, r)

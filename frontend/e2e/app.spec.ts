@@ -195,3 +195,20 @@ test("error state renders for a missing record", async ({ page }) => {
   await page.goto("/opportunities/does-not-exist");
   await expect(page.getByRole("alert")).toBeVisible();
 });
+
+test("scoring policy: weights must sum to 100; draft requires approval before it becomes active", async ({ page }) => {
+  await login(page);
+  await page.getByRole("link", { name: "Administration" }).click();
+  await page.getByRole("tab", { name: "scoring" }).click();
+  const demand = page.getByLabel("Weight demand");
+  const urgency = page.getByLabel("Weight urgency");
+  await demand.fill("30");
+  await expect(page.getByText("Total 105 / 100")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Propose policy" })).toBeDisabled();
+  await urgency.fill("5");
+  await page.getByRole("button", { name: "Propose policy" }).click();
+  await expect(page.getByText(/Draft created/)).toBeVisible();
+  const draftRow = page.getByRole("row", { name: /draft/ });
+  await draftRow.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByRole("row", { name: /demand 30/ }).getByText("active")).toBeVisible();
+});

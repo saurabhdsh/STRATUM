@@ -6,7 +6,7 @@ from fastapi import APIRouter, File, Form, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import DB, CurrentUser
+from app.api.deps import DB, CurrentUser, limiter
 from app.ingestion import service as svc
 from app.ingestion.profiler import FIELDS
 from app.models import DataQualityIssue, IngestionJob, QuarantinedRecord, User
@@ -38,6 +38,7 @@ async def upload(account_id: str, file: UploadFile = File(...), source_system: s
                  snapshot_date: date | None = Form(None), user: User = CurrentUser, db: Session = DB):
     require_account(db, user, account_id, AccessLevel.WRITE)
     require_permission(user, "ingest")
+    limiter.check(f"upload:{user.id}", 30)
     data = await file.read()
     job = svc.upload(db, account_id, user.id, file.filename or "upload", data, source_system=source_system[:60], snapshot_date=snapshot_date)
     return _job_out(job, include_profile=True)

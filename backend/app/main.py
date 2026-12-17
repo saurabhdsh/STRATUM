@@ -24,6 +24,9 @@ ROUTER_MODULES = [
 
 def create_app(start_worker: bool | None = None) -> FastAPI:
     settings = get_settings()
+    if settings.is_production and (problems := settings.production_problems()):
+        raise RuntimeError("Refusing to start in production: " + "; ".join(problems))
+    docs = settings.expose_api_docs if settings.expose_api_docs is not None else not settings.is_production
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -46,21 +49,16 @@ def create_app(start_worker: bool | None = None) -> FastAPI:
         version="0.1.0",
         description="Account Growth & Revenue Intelligence Platform. From Customer Intelligence to Revenue Acceleration.",
         lifespan=lifespan,
-        openapi_url="/api/v1/openapi.json",
-        docs_url="/api/v1/docs",
+        openapi_url="/api/v1/openapi.json" if docs else None,
+        docs_url="/api/v1/docs" if docs else None,
+        redoc_url=None,
     )
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
                        allow_methods=["*"], allow_headers=["*"], expose_headers=["x-correlation-id", "content-disposition"])
     errors.install(app)
 
-    for name in ROUTER_MODULES:
-        try:
-            mod = importlib.import_module(f"app.api.v1.{name}")
-        except ModuleNotFoundError as e:
-            if e.name == f"app.api.v1.{name}":
-                continue  # phase not yet implemented
-            raise
-        app.include_router(mod.router, prefix="/api/v1")
+    for name in ROUTER_MODULES:  # a missing router is a deployment error, never silently skipped
+        app.include_router(importlib.import_module(f"app.api.v1.{name}").router, prefix="/api/v1")
 
     @app.middleware("http")
     async def security_headers(request, call_next):
@@ -68,6 +66,11 @@ def create_app(start_worker: bool | None = None) -> FastAPI:
         resp.headers.setdefault("x-content-type-options", "nosniff")
         resp.headers.setdefault("x-frame-options", "DENY")
         resp.headers.setdefault("referrer-policy", "no-referrer")
+        resp.headers.setdefault("cross-origin-opener-policy", "same-origin")
+        if not request.url.path.startswith("/api/v1/docs"):
+            resp.headers.setdefault("content-security-policy", "default-src 'none'; frame-ancestors 'none'")
+        if settings.is_production:
+            resp.headers.setdefault("strict-transport-security", "max-age=31536000; includeSubDomains")
         return resp
 
     return app

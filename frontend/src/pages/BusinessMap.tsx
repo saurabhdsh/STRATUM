@@ -7,7 +7,7 @@ import { Async, Badge, Button, Card, Empty, ErrorView, Field, PageHeader, Tabs, 
 import { date, label } from "../lib/format";
 import { NodePanel } from "./Knowledge";
 
-const MAP_CLASSES = ["Customer", "BusinessUnit", "BusinessFunction", "Executive", "StrategicPriority", "BusinessProblem", "BusinessTrigger", "Opportunity", "ExistingEngagement", "Capability"];
+const MAP_CLASSES = ["Customer", "BusinessUnit", "BusinessFunction", "CustomerExecutive", "StrategicPriority", "BusinessProblem", "BusinessTrigger", "Opportunity", "ExistingEngagement", "Capability"];
 
 export function BusinessMap() {
   const { accountId, p } = useAcct();

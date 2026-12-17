@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.api.deps import DB, CurrentUser
+from app.api.deps import DB, CurrentUser, limiter
 from app.core.errors import DomainError, NotFound
 from app.models import OpportunityHypothesis, User
 from app.services import audit
@@ -29,6 +29,7 @@ def kpis(account_id: str, user: User = CurrentUser, db: Session = DB):
 def export_hypotheses(account_id: str, fmt: str, user: User = CurrentUser, db: Session = DB):
     g = require_account(db, user, account_id)
     require_permission(user, "export")
+    limiter.check(f"export:{user.id}", 60)
     if fmt == "json":
         body = json.dumps({"classification": "AI hypotheses - not CRM pipeline", "items": svc.hypotheses_rows(db, g)}, default=str).encode()
     elif fmt == "xlsx":
@@ -44,6 +45,7 @@ def export_hypotheses(account_id: str, fmt: str, user: User = CurrentUser, db: S
 def export_kpis(account_id: str, user: User = CurrentUser, db: Session = DB):
     g = require_account(db, user, account_id)
     require_permission(user, "export")
+    limiter.check(f"export:{user.id}", 60)
     audit.record(db, "export.kpis_json", "account", account_id, actor_id=user.id, account_id=account_id)
     db.commit()
     return Response(json.dumps(svc.kpis(db, g), default=str), media_type=MIME["json"],
@@ -55,6 +57,7 @@ def pursuit_brief(account_id: str, hid: str, fmt: str, user: User = CurrentUser,
     """Executive pursuit brief retaining evidence references, assumptions and validation status. Built deterministically from records."""
     g = require_account(db, user, account_id)
     require_permission(user, "export")
+    limiter.check(f"export:{user.id}", 60)
     h = db.get(OpportunityHypothesis, hid)
     if not h or h.account_id != account_id:
         raise NotFound("Hypothesis")

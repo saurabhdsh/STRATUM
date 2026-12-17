@@ -9,6 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 REPO_DIR = BACKEND_DIR.parent
+DEV_JWT_SECRET = "dev-only-change-me-please-32bytes-minimum!!"
 
 
 class Settings(BaseSettings):
@@ -23,7 +24,7 @@ class Settings(BaseSettings):
     test_database_url: str = "postgresql+psycopg://localhost:5432/stratum_test"
 
     # Auth
-    jwt_secret: str = Field(default="dev-only-change-me-please-32bytes-minimum!!")
+    jwt_secret: str = Field(default=DEV_JWT_SECRET)
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 60
     bootstrap_admin_email: str | None = None
@@ -66,10 +67,24 @@ class Settings(BaseSettings):
     research_search_provider: str | None = None  # not configured by default
 
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    expose_api_docs: bool | None = None  # default: exposed outside production, hidden in production
 
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    def production_problems(self) -> list[str]:
+        """Configuration that must never reach production. Startup is refused when any is present."""
+        problems = []
+        if self.jwt_secret == DEV_JWT_SECRET or len(self.jwt_secret) < 32:
+            problems.append("STRATUM_JWT_SECRET must be set to a random value of at least 32 characters")
+        if self.bootstrap_admin_password and len(self.bootstrap_admin_password) < 14:
+            problems.append("STRATUM_BOOTSTRAP_ADMIN_PASSWORD must be at least 14 characters (or unset after first start)")
+        if any("localhost" in o or "127.0.0.1" in o for o in self.cors_origins):
+            problems.append("STRATUM_CORS_ORIGINS must list the production frontend origin(s), not localhost")
+        if "localhost" in self.database_url and "sslmode" not in self.database_url:
+            problems.append("STRATUM_DATABASE_URL points at localhost without sslmode; use the managed PostgreSQL URL")
+        return problems
 
 
 @lru_cache
