@@ -6,11 +6,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=_python.sh
 source "$ROOT/scripts/_python.sh"
+# shellcheck source=_postgres.sh
+source "$ROOT/scripts/_postgres.sh"
 DB_URL="${STRATUM_DATABASE_URL:-postgresql+psycopg://localhost:5432/stratum}"
-DB_NAME="${DB_URL##*/}"; DB_NAME="${DB_NAME%%\?*}"
 
 command -v npm >/dev/null || { echo "Node.js/npm not found (need Node 20+). Install from https://nodejs.org/"; exit 1; }
-command -v psql >/dev/null || { echo "psql not found: install PostgreSQL 16+ with pgvector (any installer; brew not required)"; exit 1; }
+stratum_require_psql || exit 1
 
 if stratum_have_uv; then
   echo "Using uv for backend Python"
@@ -31,9 +32,7 @@ fi
 echo "== backend dependencies"
 stratum_install_backend
 echo "== databases"
-for db in "$DB_NAME" stratum_test; do
-  psql -lqt | cut -d '|' -f1 | grep -qw "$db" || createdb "$db"
-done
+stratum_ensure_databases "$DB_URL"
 echo "== migrations"
 STRATUM_ALEMBIC_URL="$DB_URL" stratum_run alembic upgrade head
 echo "== frontend dependencies"
