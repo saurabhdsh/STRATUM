@@ -23,9 +23,10 @@ The authoritative product and engineering specification is [`CLAUDE.md`](CLAUDE.
 ## Quick start (macOS / Linux, no Docker)
 
 Prerequisites:
-- PostgreSQL 16+ with the [pgvector](https://github.com/pgvector/pgvector) extension (e.g. `brew install postgresql@16 pgvector`)
-- Python 3.12 with [uv](https://docs.astral.sh/uv/)
-- Node.js 20+
+- PostgreSQL 16+ with the [pgvector](https://github.com/pgvector/pgvector) extension
+- Python 3.12 ([python.org](https://www.python.org/downloads/) installer is fine — Homebrew not required)
+- Node.js 20+ ([nodejs.org](https://nodejs.org/) installer is fine)
+- Optional: [uv](https://docs.astral.sh/uv/). If `uv` is missing, `setup.sh` uses a local `backend/.venv` + pip automatically.
 
 ```bash
 scripts/setup.sh            # creates .env from .env.example, installs deps, creates DBs, runs migrations
