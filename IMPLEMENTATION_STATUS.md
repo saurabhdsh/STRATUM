@@ -3,8 +3,8 @@
 Spec: `CLAUDE.md` (authoritative). This file is the persistent tracker; update after every phase.
 
 ## Resume here
-Next action: Phase 6 — Backend Validation (mandatory regression scenarios across API/graph/search/agents/export; reports + admin routers; security review). Then Phase 7 frontend.
-Run tests: `cd backend && uv run pytest -q -p no:warnings -rs` (86 passed, 1 skipped live test as of 2026-12-17).
+Next action: Phase 8 backend (ASK STRATUM semantic query planner + scoped tools), then Phase 7 frontend (React/Vite) consuming all APIs incl. ASK, then Phase 9.
+Run tests: `cd backend && uv run pytest -q -p no:warnings -rs` (95 passed, 1 skipped live test as of 2026-12-17).
 
 ## Phase checklist
 | Phase | Status | Acceptance gate | Evidence |
@@ -14,7 +14,7 @@ Run tests: `cd backend && uv run pytest -q -p no:warnings -rs` (86 passed, 1 ski
 | 3 Knowledge & Context | DONE | evidence registry + conflicts, hybrid retrieval with permission scope, typed graph, context envelope, SSRF-safe fetch, presence states, catalog | `tests/test_phase3_knowledge.py` 23 passed |
 | 4 Agentic Intelligence | DONE (live provider smoke not run) | provider-neutral gateway (Anthropic SDK, OpenAI, Azure, Gemini, OpenAI-compatible, Bedrock) with contract tests; data-handling policy; budgets; usage/cost; persistent DAG orchestrator (parallel, retries, cancel, resume, SSE); 11 agents + context enrichment; grounding check rejects unsupported LLM output | `tests/test_phase4_agents.py` 16 passed, 1 skipped (live, opt-in `STRATUM_LIVE_TESTS=1`) |
 | 5 Commercial Intelligence | DONE | whitespace strategies with unknown-coverage routing, approved-catalog matching, explainable scoring (provisional/incomplete, separate confidence, reproducible, scenarios, policy approval), lifecycle gates, 10-question leadership validation, CRM linking, 30-45-60 plans, feedback/learning proposals | `tests/test_phase5_commercial.py` 14 passed |
-| 6 Backend Validation | TODO | | |
+| 6 Backend Validation | DONE (backend scope) | cross-account isolation across all routers, export permissions/labels, restricted-evidence redaction in briefs, KPIs with definitions, admin governance (masked credentials, truthful integration states), schedules using current grants, audit trail | `tests/test_phase6_regression.py` 9 passed; scenario map in TEST_REPORT.md |
 | 7 Application Experience | TODO | | |
 | 8 ASK STRATUM | TODO | | |
 | 9 Production Hardening | TODO | | |
@@ -35,3 +35,5 @@ Run tests: `cd backend && uv run pytest -q -p no:warnings -rs` (86 passed, 1 ski
 - Market signal classification is rule-based (labeled), not LLM.
 - Step timeouts are recorded but threads cannot be force-killed; engines are idempotent so late completion is safe (see KNOWN_LIMITATIONS).
 - Agents can only perform Discovered -> Hypothesis Generated; all later lifecycle transitions are human, with lead-only gates.
+
+- Deviation (documented): ASK STRATUM backend (Phase 8) is built before the frontend (Phase 7) so the UI wires to a real API from the start; the ASK UI is built within Phase 7.

@@ -300,4 +300,16 @@ def resume_run(db, run: AgentRun, user_id: str, enqueue_job: bool = True) -> Age
 
 @handler("workflow")
 def _workflow_job(db, payload: dict):
-    execute_run(payload["run_id"])
+    run_id = payload.get("run_id")
+    if not run_id:  # scheduled refresh: run with the scheduling user's *current* grant (revoked access -> no run)
+        from app.models import User
+        from app.services.authz import grant_for
+        params = dict(payload.get("params") or {})
+        uid = params.pop("_requested_by", None)
+        user = db.get(User, uid) if uid else None
+        g = grant_for(db, user, payload["account_id"]) if user and user.is_active else None
+        if not g:
+            raise DomainError("Scheduling user no longer has access to the account", code="forbidden", status_code=403)
+        run_id = start_run(db, account_id=payload["account_id"], workflow=payload["workflow"], params=params, grant=g, user_id=uid,
+                           enqueue_job=False).id
+    execute_run(run_id)
