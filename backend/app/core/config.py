@@ -1,0 +1,77 @@
+"""Application settings. All values come from environment variables / .env; no secrets in code."""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+REPO_DIR = BACKEND_DIR.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(str(REPO_DIR / ".env"), str(BACKEND_DIR / ".env")),
+        env_prefix="STRATUM_",
+        extra="ignore",
+    )
+
+    environment: str = Field(default="development", description="development | test | production")
+    database_url: str = "postgresql+psycopg://localhost:5432/stratum"
+    test_database_url: str = "postgresql+psycopg://localhost:5432/stratum_test"
+
+    # Auth
+    jwt_secret: str = Field(default="dev-only-change-me-please-32bytes-minimum!!")
+    jwt_algorithm: str = "HS256"
+    access_token_minutes: int = 60
+    bootstrap_admin_email: str | None = None
+    bootstrap_admin_password: str | None = None
+    login_rate_limit_per_minute: int = 20
+
+    # Storage
+    storage_dir: str = str(BACKEND_DIR / "var" / "storage")
+    max_upload_mb: int = 50
+    max_workbook_cells: int = 2_000_000
+    max_archive_expansion_ratio: int = 100
+
+    # Background worker
+    run_worker: bool = True
+    worker_poll_seconds: float = 1.0
+
+    # LLM gateway (provider-neutral). Keys are read from env only.
+    llm_default_provider: str | None = None  # e.g. "openai", "anthropic", "azure_openai", "gemini", "openai_compatible", "bedrock"
+    llm_economical_model: str | None = None
+    llm_strong_model: str | None = None
+    llm_allow_confidential: bool = False  # data-handling approval for sending account data to the provider
+    llm_run_budget_usd: float = 2.0
+    llm_timeout_seconds: float = 60.0
+    openai_api_key: str | None = Field(default=None, validation_alias="OPENAI_API_KEY")
+    anthropic_api_key: str | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
+    azure_openai_api_key: str | None = Field(default=None, validation_alias="AZURE_OPENAI_API_KEY")
+    azure_openai_endpoint: str | None = Field(default=None, validation_alias="AZURE_OPENAI_ENDPOINT")
+    gemini_api_key: str | None = Field(default=None, validation_alias="GEMINI_API_KEY")
+    openai_compatible_base_url: str | None = None
+    openai_compatible_api_key: str | None = None
+
+    # Embeddings
+    embedding_provider: str = "hashing"  # "hashing" (local lexical, deterministic) | "openai"
+    embedding_model: str = "text-embedding-3-small"
+
+    # External research / URL fetching
+    allow_url_fetch: bool = True
+    url_fetch_max_bytes: int = 5_000_000
+    url_fetch_timeout_seconds: float = 15.0
+    research_search_provider: str | None = None  # not configured by default
+
+    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

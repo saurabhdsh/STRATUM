@@ -1,0 +1,38 @@
+[project]
+name = "stratum-backend"
+version = "0.1.0"
+description = "STRATUM AI - Account Growth & Revenue Intelligence Platform (backend)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "email-validator>=2.4.0",
+    "fastapi>=0.115",
+    "httpx>=0.29.0",
+    "openpyxl>=3.1.5",
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.2",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "pypdf>=7.4.0",
+    "python-docx>=1.2.0",
+    "python-multipart>=0.0.36",
+    "python-pptx>=1.0.2",
+    "sqlalchemy>=2.0",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+addopts = "-q"
+markers = ["live: requires real provider credentials (opt-in via STRATUM_LIVE_TESTS=1)"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+]

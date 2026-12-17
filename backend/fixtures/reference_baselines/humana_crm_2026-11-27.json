@@ -1,0 +1,22 @@
+{
+  "label": "Humana reference pilot baseline (reported in screenshot analysis, CRM snapshot 2026-11-27)",
+  "classification": "reference_baseline_not_production_data",
+  "account_name": "Humana",
+  "snapshot_date": "2026-11-27",
+  "currency": "USD",
+  "amount_scale": 1000000,
+  "amount_tolerance": "0.005",
+  "metrics": {
+    "qualified_pipeline": "308.47",
+    "unqualified_pipeline": "314.59",
+    "combined_pipeline": "623.06",
+    "opportunity_practice_records": 321,
+    "low_confidence_bu_mappings": 4,
+    "business_units": 21
+  },
+  "notes": [
+    "Figures are as reported in the specification (CLAUDE.md section 5); the underlying 321 records were not supplied.",
+    "Used only as a reconciliation fixture: computed metrics are compared against it, never replaced by it.",
+    "Existing TCS revenue was not supplied and is UNKNOWN (not zero)."
+  ]
+}

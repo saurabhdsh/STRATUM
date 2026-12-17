@@ -1,0 +1,14 @@
+.env
+*.env.local
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+backend/var/
+backend/tests/.storage/
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+.DS_Store
