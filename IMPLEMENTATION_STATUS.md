@@ -3,8 +3,8 @@
 Spec: `CLAUDE.md` (authoritative). This file is the persistent tracker; update after every phase.
 
 ## Resume here
-Next action: Phase 8 backend (ASK STRATUM semantic query planner + scoped tools), then Phase 7 frontend (React/Vite) consuming all APIs incl. ASK, then Phase 9.
-Run tests: `cd backend && uv run pytest -q -p no:warnings -rs` (95 passed, 1 skipped live test as of 2026-12-17).
+Next action: Phase 7 frontend (React/Vite/TS/Tailwind in `frontend/`), all 11 screens + ASK panel wired to real APIs; Playwright e2e. Then Phase 9 hardening/docs.
+Run tests: `cd backend && uv run pytest -q -p no:warnings -rs` (122 passed, 1 skipped live test as of 2026-12-17).
 
 ## Phase checklist
 | Phase | Status | Acceptance gate | Evidence |
@@ -16,7 +16,7 @@ Run tests: `cd backend && uv run pytest -q -p no:warnings -rs` (95 passed, 1 ski
 | 5 Commercial Intelligence | DONE | whitespace strategies with unknown-coverage routing, approved-catalog matching, explainable scoring (provisional/incomplete, separate confidence, reproducible, scenarios, policy approval), lifecycle gates, 10-question leadership validation, CRM linking, 30-45-60 plans, feedback/learning proposals | `tests/test_phase5_commercial.py` 14 passed |
 | 6 Backend Validation | DONE (backend scope) | cross-account isolation across all routers, export permissions/labels, restricted-evidence redaction in briefs, KPIs with definitions, admin governance (masked credentials, truthful integration states), schedules using current grants, audit trail | `tests/test_phase6_regression.py` 9 passed; scenario map in TEST_REPORT.md |
 | 7 Application Experience | TODO | | |
-| 8 ASK STRATUM | TODO | | |
+| 8 ASK STRATUM | BACKEND DONE (UI pending in Phase 7) | typed read-only permission-scoped tools (12), LLM planner with validation + deterministic retrieval-based planner, entity/account resolution, follow-ups via persisted sessions, comparisons, grounded synthesis with number check, missing-data statements | `tests/test_phase8_ask.py` 27 passed; held-out routing 12/14 (`evals/ask_routing_holdout.py`) |
 | 9 Production Hardening | TODO | | |
 
 ## Environment (verified 2026-12-17)

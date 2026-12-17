@@ -216,3 +216,25 @@ class IntegrationConfig(Base, TimestampMixin):
     last_test_status: Mapped[str] = mapped_column(String(20), default="untested")  # untested | ok | failed
     last_test_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_test_message: Mapped[str | None] = mapped_column(Text)
+
+
+class AskSession(Base, TimestampMixin):
+    """ASK STRATUM conversation (per user; account context may change between turns)."""
+    __tablename__ = "ask_sessions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    account_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(300), default="")
+
+
+class AskTurn(Base, TimestampMixin):
+    __tablename__ = "ask_turns"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(ForeignKey("ask_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    account_id: Mapped[str | None] = mapped_column(String(36))
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    plan: Mapped[dict] = mapped_column(JSONB, default=dict)
+    entities: Mapped[dict] = mapped_column(JSONB, default=dict)
+    response: Mapped[dict] = mapped_column(JSONB, default=dict)
+    planner: Mapped[str] = mapped_column(String(40), default="deterministic")
+    status: Mapped[str] = mapped_column(String(20), default="answered")  # answered | clarification | no_data | error

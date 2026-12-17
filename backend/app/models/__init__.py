@@ -17,6 +17,7 @@ from app.models.pursuit import (  # noqa: F401
     PursuitAction, PursuitPlan, ScoringPolicy, ValidationQuestionTemplate, WhitespaceCandidate,
 )
 from app.models.operations import (  # noqa: F401
+    AskSession, AskTurn,
     AgentExecutionStep, AgentRun, BackgroundJob, DataQualityIssue, IngestionJob, IngestionMapping, IntegrationConfig,
     LearningProposal, ModelUsage, Notification, QuarantinedRecord, Schedule, UserFeedback,
 )
