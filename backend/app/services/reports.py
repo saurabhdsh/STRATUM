@@ -13,8 +13,9 @@ from sqlalchemy.orm import Session
 from app.commercial.serialize import hypothesis_out
 from app.knowledge.evidence import evidence_for
 from app.models import (
-    CrmOpportunity, DataQualityIssue, HypothesisCrmLink, LeadershipValidation, LifecycleTransition, OpportunityHypothesis, SourceDocument,
-    UserFeedback, WhitespaceCandidate,
+    AccountRevenue, BusinessSignal, BusinessUnit, CompetitorPresence, CrmOpportunity, DataQualityIssue, Engagement, Executive,
+    HypothesisCrmLink, LeadershipValidation, LifecycleTransition, OpportunityHypothesis, OpportunityScore, PursuitAction, PursuitPlan,
+    SourceDocument, StrategicPriority, UserFeedback, WhitespaceCandidate,
 )
 from app.services import pipeline as pl
 from app.services.authz import AccountGrant
@@ -97,6 +98,158 @@ def kpis(db: Session, grant: AccountGrant) -> dict:
         "recommendation_acceptance": _ratio(fb["validated_recommendation"], fb["validated_recommendation"] + fb["rejection"] + fb["irrelevant_recommendation"]),
         "research_freshness": {"latest_document_at": latest_doc.isoformat() if latest_doc else None},
         "data_quality": {"open_issues": open_issues, "resolved_issues": resolved_issues},
+    }
+
+
+def _item(key, data_item, source, category, action, state, detail, href):
+    """category: pre_filled | automated | required — matches the CP/PMO operating slide."""
+    return {"key": key, "data_item": data_item, "source": source, "category": category, "cp_pmo_action": action,
+            "state": state, "detail": detail, "href": href}
+
+
+def cp_readiness(db: Session, grant: AccountGrant) -> dict:
+    """CP / PMO data contract for an account: what is pre-filled, automated, or still required from CP/PMO.
+
+    Mirrors the operating slide: CP effort is limited to validation and judgement. States are computed from live
+    account records (not hard-coded Humana figures).
+    """
+    aid = grant.account_id
+    bus = list(db.scalars(select(BusinessUnit).where(BusinessUnit.account_id == aid, BusinessUnit.review_status != "rejected")))
+    execs = db.scalar(select(func.count()).select_from(Executive).where(Executive.account_id == aid)) or 0
+    pris = db.scalar(select(func.count()).select_from(StrategicPriority).where(StrategicPriority.account_id == aid)) or 0
+    sigs = db.scalar(select(func.count()).select_from(BusinessSignal).where(BusinessSignal.account_id == aid)) or 0
+    summ = pl.summary(db, aid)
+    low_bu = db.scalar(select(func.count()).select_from(DataQualityIssue).where(
+        DataQualityIssue.account_id == aid, DataQualityIssue.status == "open",
+        DataQualityIssue.issue_type.in_(["low_confidence_bu_mapping", "unresolved_bu"]))) or 0
+    rev_rows = list(db.scalars(select(AccountRevenue).where(AccountRevenue.account_id == aid)))
+    rev_with_sp = sum(1 for r in rev_rows if r.practice_id)
+    rev_with_bu_sp = sum(1 for r in rev_rows if r.practice_id and r.business_unit_id)
+    eng = db.scalar(select(func.count()).select_from(Engagement).where(Engagement.account_id == aid)) or 0
+    comps = db.scalar(select(func.count()).select_from(CompetitorPresence).where(CompetitorPresence.account_id == aid)) or 0
+    hs = list(db.scalars(select(OpportunityHypothesis).where(OpportunityHypothesis.account_id == aid, OpportunityHypothesis.duplicate_of.is_(None))))
+    scored = db.scalar(select(func.count()).select_from(OpportunityScore).where(
+        OpportunityScore.hypothesis_id.in_([h.id for h in hs] or [""]), OpportunityScore.is_current.is_(True))) or 0
+    plans = list(db.scalars(select(PursuitPlan).where(PursuitPlan.account_id == aid, PursuitPlan.status != "cancelled")))
+    plan_ids = [p.id for p in plans]
+    actions = list(db.scalars(select(PursuitAction).where(PursuitAction.plan_id.in_(plan_ids or [""])))) if plan_ids else []
+    accepted_owners = sum(1 for a in actions if a.owner_status == "accepted" or (a.owner_user_id and a.owner_status == "accepted"))
+    named_owners = sum(1 for a in actions if a.owner_user_id or a.owner_name)
+    cands = db.scalar(select(func.count()).select_from(WhitespaceCandidate).where(WhitespaceCandidate.account_id == aid)) or 0
+
+    def done_or(need_action, ok_detail, need_detail):
+        return ("ready", ok_detail) if need_action is False else ("needs_action", need_detail)
+
+    items = []
+
+    # 1 BU / horizontal rows — pre-filled
+    st, det = done_or(len(bus) == 0, f"{len(bus)} business units / horizontals on the account map",
+                      "No BUs recorded — seed industry taxonomy or add BUs")
+    items.append(_item("bu_rows", "BU / horizontal rows", "Industry taxonomy (fixed)", "pre_filled",
+                       "Flag only if a BU is missing", st, det, "/business-map"))
+
+    # 2 CXO / agenda / triggers — pre-filled
+    research_ok = execs > 0 or pris > 0 or sigs > 0
+    st, det = done_or(not research_ok,
+                      f"{execs} executives · {pris} priorities · {sigs} signals — confirm or correct",
+                      "No CXO / agenda / triggers yet — run research or add intelligence")
+    items.append(_item("research", "CXO role, client agenda, triggers", "Research team / public filings", "pre_filled",
+                       "Confirm or correct", st, det, "/business-map"))
+
+    # 3 CRM opportunities — automated
+    if summ.get("has_data"):
+        qn = (summ.get("qualified") or {}).get("opportunity_count") or 0
+        uqn = (summ.get("unqualified") or {}).get("opportunity_count") or 0
+        st, det = "ready", f"CRM loaded · {qn} qualified · {uqn} unqualified opportunities"
+    else:
+        st, det = "waiting", "No CRM snapshot — upload in Data Studio (no CP action once loaded)"
+    items.append(_item("crm", "Opportunities, SP, QP / UQP, stage", "QP Dashboard (CRM)", "automated",
+                       "None", st, det, "/data-studio"))
+
+    # 4 Opportunity → client BU — pre-filled
+    if not summ.get("has_data"):
+        st, det = "waiting", "Load CRM first; then correct low/medium BU mapping rows only"
+    elif low_bu > 0:
+        st, det = "needs_action", f"{low_bu} low-confidence BU mapping issues — correct those rows only"
+    else:
+        st, det = "ready", "No open low-confidence BU mapping issues"
+    items.append(_item("opp_bu", "Opportunity → client BU", "Automated suggestion + confidence", "pre_filled",
+                       "Correct low / medium rows only", st, det, "/data-studio"))
+
+    # 5 TCS revenue by SP — required
+    if not grant.financial_access:
+        st, det = "withheld", "Financial access not granted for this user"
+    elif rev_with_sp > 0:
+        st, det = "ready", f"{rev_with_sp} revenue rows with service practice (PMO control totals present)"
+    else:
+        st, det = "needs_action", "PMO must supply TCS revenue control totals by service practice"
+    items.append(_item("rev_sp", "TCS revenue by SP (account)", "ISU PMO / BG reporting", "required",
+                       "PMO supplies control totals", st, det, "/presence"))
+
+    # 6 Revenue split BU × SP — required
+    if not grant.financial_access:
+        st, det = "withheld", "Financial access not granted for this user"
+    elif rev_with_bu_sp > 0 or eng > 0:
+        st, det = "ready", f"{rev_with_bu_sp} BU×SP revenue rows · {eng} engagements on record"
+    else:
+        st, det = "needs_action", "CP must provide revenue split by BU × service practice (reconciled to PMO)"
+    items.append(_item("rev_bu_sp", "TCS revenue split by BU × SP", "CP, reconciled to PMO", "required",
+                       "CP provides split", st, det, "/presence"))
+
+    # 7 Spend / GCC / competitors — required (competitors tracked; spend/GCC stay CP estimates)
+    if comps > 0:
+        st, det = "needs_action", f"{comps} competitor record(s) present; confirm spend and in-house/GCC % (replace illustrative values)"
+    else:
+        st, det = "needs_action", "CP best estimate needed: spend, in-house/GCC %, and competitor incumbents"
+    items.append(_item("spend_comp", "Spend, in-house / GCC %, competitors", "CP best estimate", "required",
+                       "Replace illustrative values", st, det, "/presence"))
+
+    # 8 Scores — required
+    if not hs:
+        st, det = "waiting", "No hypotheses yet — run whitespace discovery first"
+    elif scored < len(hs):
+        st, det = "needs_action", f"{scored}/{len(hs)} hypotheses scored — CP should confirm propensity, right to win, openness, value"
+    else:
+        st, det = "ready", f"{scored} scored hypotheses — confirm propensity, right to win, openness and value"
+    items.append(_item("scores", "Scores (propensity, right to win, openness, value)", "CP; research can suggest", "required",
+                       "Confirm scores", st, det, "/whitespace"))
+
+    # 9 30-45-60 — required
+    if not plans:
+        st, det = "needs_action", "No 30-45-60 plans — CP with SP leads must commit anchor SPs, actions and owners"
+    elif named_owners == 0:
+        st, det = "needs_action", f"{len(plans)} plan(s) exist but owners are still proposed — accept owners and update weekly"
+    else:
+        st, det = "ready", f"{len(plans)} plans · {named_owners} named owners · {accepted_owners} accepted — update weekly"
+    items.append(_item("pursuit", "Anchor SPs, 30-45-60 actions, owner", "CP with SP leads", "required",
+                       "Commit; update weekly", st, det, "/tracker"))
+
+    # 10 Calculated flags — automated
+    if cands or hs:
+        st, det = "ready", f"{cands} whitespace candidates · {len(hs)} hypotheses · coverage/validation flags calculated"
+    else:
+        st, det = "waiting", "Run whitespace discovery to calculate play, gap, coverage and validation flags"
+    items.append(_item("calculated", "Play, gap, coverage, validation flags", "Calculated", "automated",
+                       "None", st, det, "/whitespace"))
+
+    counts = {"ready": 0, "needs_action": 0, "waiting": 0, "withheld": 0}
+    by_cat = {"pre_filled": 0, "automated": 0, "required": 0}
+    for it in items:
+        counts[it["state"]] = counts.get(it["state"], 0) + 1
+        by_cat[it["category"]] = by_cat.get(it["category"], 0) + 1
+    return {
+        "account_id": aid,
+        "as_of": date.today().isoformat(),
+        "title": "What is pre-filled and what the CP / PMO provides",
+        "subtitle": "CP effort is limited to validation and judgement.",
+        "legend": {
+            "pre_filled": "Research / taxonomy pre-filled — CP confirms or corrects",
+            "automated": "System-calculated or CRM-driven — no CP action",
+            "required": "PMO or CP must supply or confirm before the view is complete",
+        },
+        "summary": {**counts, "by_category": by_cat,
+                    "required_open": sum(1 for i in items if i["category"] == "required" and i["state"] == "needs_action")},
+        "items": items,
     }
 
 

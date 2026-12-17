@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { useApp, useAcct } from "../components/AppContext";
 import { EChart } from "../components/Chart";
+import { CpReadiness } from "../components/CpReadiness";
 import { Async, Badge, Card, Empty, Kpi, Notice, PageHeader, Table } from "../components/ui";
 import { byCurrency, date, label, num } from "../lib/format";
 
@@ -41,6 +42,8 @@ export function Dashboard() {
         <Kpi tone="hypothesis" label="AI hypotheses (not pipeline)" onClick={() => nav("/whitespace")}
           value={k ? k.hypotheses.total : "—"} note={k ? `${k.validated_whitespace.count} leader-validated · ${k.approved_pursuits} approved pursuits` : undefined} />
       </div>
+
+      <CpReadiness />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="Top pursuit candidates" subtitle="Ranked by effective pursuit priority (explainable; not a win probability)">

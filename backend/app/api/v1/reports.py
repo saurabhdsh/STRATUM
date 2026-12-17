@@ -25,6 +25,12 @@ def kpis(account_id: str, user: User = CurrentUser, db: Session = DB):
     return svc.kpis(db, require_account(db, user, account_id))
 
 
+@router.get("/cp-readiness")
+def cp_readiness(account_id: str, user: User = CurrentUser, db: Session = DB):
+    """CP/PMO data contract checklist: pre-filled vs automated vs required, with live account state."""
+    return svc.cp_readiness(db, require_account(db, user, account_id))
+
+
 @router.get("/hypotheses.{fmt}")
 def export_hypotheses(account_id: str, fmt: str, user: User = CurrentUser, db: Session = DB):
     g = require_account(db, user, account_id)

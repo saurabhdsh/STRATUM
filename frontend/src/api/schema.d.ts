@@ -134,7 +134,11 @@ export interface paths {
         /** List Accounts */
         get: operations["list_accounts_api_v1_accounts_get"];
         put?: never;
-        /** Create Account */
+        /**
+         * Create Account
+         * @description Create a customer account (e.g. Humana, Pfizer). The creating user is granted lead + financial access so the
+         *     account appears in their selector immediately. Additional users are granted separately under Administration.
+         */
         post: operations["create_account_api_v1_accounts_post"];
         delete?: never;
         options?: never;
@@ -1796,6 +1800,26 @@ export interface paths {
         };
         /** Kpis */
         get: operations["kpis_api_v1_accounts__account_id__reports_kpis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{account_id}/reports/cp-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cp Readiness
+         * @description CP/PMO data contract checklist: pre-filled vs automated vs required, with live account state.
+         */
+        get: operations["cp_readiness_api_v1_accounts__account_id__reports_cp_readiness_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6627,6 +6651,39 @@ export interface operations {
         };
     };
     kpis_api_v1_accounts__account_id__reports_kpis_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cp_readiness_api_v1_accounts__account_id__reports_cp_readiness_get: {
         parameters: {
             query?: never;
             header?: {
