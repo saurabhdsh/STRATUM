@@ -3,16 +3,17 @@
 Spec: `CLAUDE.md` (authoritative). This file is the persistent tracker; update after every phase.
 
 ## Resume here
-Next action: Phase 2 — Data Intelligence (ingestion engine).
+Next action: Phase 6 — Backend Validation (mandatory regression scenarios across API/graph/search/agents/export; reports + admin routers; security review). Then Phase 7 frontend.
+Run tests: `cd backend && uv run pytest -q -p no:warnings -rs` (86 passed, 1 skipped live test as of 2026-12-17).
 
 ## Phase checklist
 | Phase | Status | Acceptance gate | Evidence |
 |---|---|---|---|
 | 1 Foundation | DONE | health/ready, migrations, auth, RBAC, account segregation, audit | `tests/test_phase1_foundation.py` 10 passed |
-| 2 Data Intelligence | IN PROGRESS | | |
-| 3 Knowledge & Context | TODO | | |
-| 4 Agentic Intelligence | TODO | | |
-| 5 Commercial Intelligence | TODO | | |
+| 2 Data Intelligence | DONE | profile/mapping/preview/commit/rollback, idempotent imports, no double counting, snapshots/movement, baseline reconciliation | `tests/test_phase2_ingestion.py` 23 passed |
+| 3 Knowledge & Context | DONE | evidence registry + conflicts, hybrid retrieval with permission scope, typed graph, context envelope, SSRF-safe fetch, presence states, catalog | `tests/test_phase3_knowledge.py` 23 passed |
+| 4 Agentic Intelligence | DONE (live provider smoke not run) | provider-neutral gateway (Anthropic SDK, OpenAI, Azure, Gemini, OpenAI-compatible, Bedrock) with contract tests; data-handling policy; budgets; usage/cost; persistent DAG orchestrator (parallel, retries, cancel, resume, SSE); 11 agents + context enrichment; grounding check rejects unsupported LLM output | `tests/test_phase4_agents.py` 16 passed, 1 skipped (live, opt-in `STRATUM_LIVE_TESTS=1`) |
+| 5 Commercial Intelligence | DONE | whitespace strategies with unknown-coverage routing, approved-catalog matching, explainable scoring (provisional/incomplete, separate confidence, reproducible, scenarios, policy approval), lifecycle gates, 10-question leadership validation, CRM linking, 30-45-60 plans, feedback/learning proposals | `tests/test_phase5_commercial.py` 14 passed |
 | 6 Backend Validation | TODO | | |
 | 7 Application Experience | TODO | | |
 | 8 ASK STRATUM | TODO | | |
@@ -25,3 +26,12 @@ Next action: Phase 2 — Data Intelligence (ingestion engine).
 ## Design decisions
 - Modular monolith: FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL/pgvector. String UUID PKs, JSONB for flexible attributes, NUMERIC(20,2) money.
 - Background jobs: PostgreSQL-backed queue (`background_jobs`, `FOR UPDATE SKIP LOCKED`) with an in-process worker thread — no Redis/Celery dependency.
+
+## Phase 4-5 decisions (2026-12-17)
+- LLM gateway: Anthropic path uses the official `anthropic` SDK (structured outputs via `output_config.format`); other providers use their REST contracts over httpx. Default Anthropic routing: economical `claude-haiku-5-5`, strong `claude-opus-5-5`; other providers require explicit model env vars (no guessed model ids).
+- Sending account data to any provider requires `STRATUM_LLM_ALLOW_CONFIDENTIAL=true` (data-handling approval). Default false.
+- Scripted test provider is refused outside `STRATUM_ENVIRONMENT=test`.
+- Research output is accepted only if the cited passage was provided and the excerpt appears verbatim in it; financial values must appear in the excerpt.
+- Market signal classification is rule-based (labeled), not LLM.
+- Step timeouts are recorded but threads cannot be force-killed; engines are idempotent so late completion is safe (see KNOWN_LIMITATIONS).
+- Agents can only perform Discovered -> Hypothesis Generated; all later lifecycle transitions are human, with lead-only gates.

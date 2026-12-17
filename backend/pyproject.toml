@@ -5,6 +5,7 @@ description = "STRATUM AI - Account Growth & Revenue Intelligence Platform (back
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "anthropic>=2.22.0",
     "argon2-cffi>=25.1.0",
     "email-validator>=2.4.0",
     "fastapi>=0.115",
