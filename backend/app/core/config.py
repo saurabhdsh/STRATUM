@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     test_database_url: str = "postgresql+psycopg://localhost:5432/stratum_test"
 
     # Auth
-    jwt_secret: str = Field(default=DEV_JWT_SECRET)
+    jwt_secret: str = Field(default=DEV_JWT_SECRET, min_length=16)  # empty/short secrets rejected in every environment
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 60
     bootstrap_admin_email: str | None = None

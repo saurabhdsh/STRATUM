@@ -101,7 +101,7 @@ def env_example() -> str:
             val = "./backend/var/storage"
         if f.description:
             lines.append(f"# {f.description}")
-        lines.append(f"{env}={val}")
+        lines.append(f"{env}={val}" if val != "" else f"# {env}=")
     return "\n".join(lines) + "\n"
 
 

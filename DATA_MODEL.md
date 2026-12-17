@@ -112,7 +112,7 @@ FK: business_unit_id → business_units; opportunity_id → crm_opportunities; p
 Unique: (snapshot_id, practice_id)  
 
 **`service_practices`**: `id`* varchar, `name`* varchar, `code` varchar, `category` varchar, `description`* text, `aliases`* jsonb, `taxonomy_version`* varchar, `approved`* boolean, `origin`* varchar, `sort_order`* integer, `created_at`* datetime, `updated_at`* datetime  
-Unique: (name); (code)  
+Unique: (code); (name)  
 
 **`capabilities`**: `id`* varchar, `practice_id`* varchar, `name`* varchar, `description`* text, `industries`* jsonb, `problems_addressed`* jsonb, `processes`* jsonb, `accelerators`* jsonb, `reference_engagements`* jsonb, `outcomes`* jsonb, `prerequisites`* jsonb, `keywords`* jsonb, `maturity` varchar, `is_ai`* boolean, `owner` varchar, `source_documents`* jsonb, `catalog_version`* varchar, `approved`* boolean, `classification`* varchar, `created_at`* datetime, `updated_at`* datetime  
 FK: practice_id → service_practices  

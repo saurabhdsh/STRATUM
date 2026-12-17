@@ -22,7 +22,9 @@ def _prod(**kw) -> Settings:
 def test_production_config_problems_detected():
     assert _prod().production_problems() == []
     assert any("JWT" in p for p in _prod(jwt_secret=DEV_JWT_SECRET).production_problems())
-    assert any("JWT" in p for p in _prod(jwt_secret="short").production_problems())
+    assert any("JWT" in p for p in _prod(jwt_secret="sixteen-plus-chars").production_problems())
+    with pytest.raises(Exception):
+        Settings(jwt_secret="")
     assert any("CORS" in p for p in _prod(cors_origins=["http://localhost:3000"]).production_problems())
     assert any("sslmode" in p for p in _prod(database_url="postgresql+psycopg://localhost:5432/stratum").production_problems())
     assert any("PASSWORD" in p for p in _prod(bootstrap_admin_password="short-pass").production_problems())
