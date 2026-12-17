@@ -1,0 +1,32 @@
+{
+  "name": "stratum-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port ${STRATUM_FRONTEND_PORT:-3000}",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "gen:api": "openapi-typescript http://localhost:${STRATUM_BACKEND_PORT:-8000}/api/v1/openapi.json -o src/api/schema.d.ts",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
+    "@xyflow/react": "^12.12.1",
+    "echarts": "^6.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "openapi-typescript": "^7.13.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9",
+    "vite": "^8.4.4"
+  }
+}

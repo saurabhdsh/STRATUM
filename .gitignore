@@ -12,3 +12,5 @@ frontend/dist/
 frontend/test-results/
 frontend/playwright-report/
 .DS_Store
+frontend/tsconfig.tsbuildinfo
+frontend/*.tsbuildinfo

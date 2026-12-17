@@ -17,6 +17,16 @@ Optional live provider smoke test (spends real tokens; requires approved credent
 STRATUM_LIVE_TESTS=1 STRATUM_LIVE_PROVIDER=anthropic uv run pytest -m live -rs   # or openai (+ STRATUM_LLM_ECONOMICAL_MODEL)
 ```
 
+Frontend (type-check against the generated OpenAPI contract, production build, Playwright end-to-end against a real backend):
+
+```bash
+cd frontend
+npm ci
+npx playwright install chromium   # once
+npm run build                     # tsc -b (API paths are checked against backend/openapi via src/api/schema.d.ts) + vite build
+npx playwright test               # starts scripts/e2e_backend.sh (resets + seeds the SYNTHETIC stratum_e2e DB, port 8010) and vite (port 3010)
+```
+
 ## Latest result
 
 `122 passed, 1 skipped` (backend).
@@ -30,6 +40,8 @@ STRATUM_LIVE_TESTS=1 STRATUM_LIVE_PROVIDER=anthropic uv run pytest -m live -rs  
 | `test_phase5_commercial.py` | 14 | passed |
 | `test_phase6_regression.py` | 9 | passed |
 | `test_phase8_ask.py` | 12 functions (27 cases incl. 16 parametrized phrasings) | passed |
+
+Frontend: `tsc -b` clean; `vite build` succeeds (single-chunk size warning only). **Playwright: 12 passed** (`frontend/e2e/app.spec.ts`, Chromium headless shell 160). Every test also fails on any uncaught browser error. That guard caught a real bug: an effect cleanup returned the Promise that Chrome's `scrollIntoView` now resolves to. No API mocking is used. Tests run against the real FastAPI backend and PostgreSQL with freshly seeded synthetic data. The LLM provider is deliberately unset during e2e.
 
 Nothing has been verified against a real LLM provider. Every LLM path was tested only through adapter contract tests (`httpx`/`httpx2` MockTransport) and a scripted provider that is restricted to the test environment.
 
@@ -52,11 +64,12 @@ Nothing has been verified against a real LLM provider. Every LLM path was tested
 | ASK generalizes to unseen queries and follow-ups | `test_routing_generalizes` (16 phrasings), `test_follow_up_uses_session_context`, `test_comparison_across_accounts_respects_access`, `test_filters_top_n_and_views`, `test_adversarial_questions_do_not_escape_tools`, `test_llm_planner_is_validated_and_synthesis_grounded`. The 16 test phrasings were used during tuning. The separate held-out set `evals/ask_routing_holdout.py` was not, and scored **12/14** with the deterministic planner: it misrouted "most untapped opportunity" and "genAI plays". |
 | Currency, date, stage and amount inconsistencies handled deterministically | `test_multi_currency_not_aggregated_without_fx`, `test_conflicting_opportunity_amounts_not_summed_and_fixable_by_remap`, `test_amount_parsing`, `test_date_and_stage_normalization` |
 | Unsafe files/URLs and prompt injection do not execute or leak | `test_unsafe_files_rejected`, `test_prompt_injection_text_in_workbook_is_inert`, `test_ssrf_blocked_urls`, `test_ssrf_dns_rebinding_and_redirects`, `test_html_extraction_strips_scripts`, `test_injection_passages_are_flagged`, `test_confidential_data_policy_enforced` |
-| Major UI actions use backend APIs; loading/empty/error states work | **Not yet covered** (Phase 7; Playwright) |
+| Major UI actions use backend APIs; loading/empty/error states work | Playwright `frontend/e2e/app.spec.ts`. Covered: login error and redirect; dashboard pipeline equal to the backend `/pipeline/summary`, plus unknown (not zero) revenue; heatmap non-additive label and cell drawer with CRM rows; whitespace → opportunity → validation → backend-blocked leadership approval → plan → tracker action; ASK answers; Data Studio upload/preview/commit and idempotent re-commit; agent workflow run with observable steps; Evidence Inspector; masked integrations; viewer sees revenue withheld, no admin nav, and gets a 404 on a foreign account; error state for a missing record. TypeScript checks every UI API path against the backend OpenAPI schema at compile time. |
 
 ## Known gaps in testing
 
-- No Playwright end-to-end tests yet (frontend not built).
+- Playwright covers the main flows, not every control. Not e2e-tested: graph drag/zoom interactions, scoring-policy proposal, schedules, catalog import, URL document fetch, PPT/Word brief downloads (these endpoints are covered by backend tests). Only Chromium has been run.
+- No automated accessibility audit (axe) yet. Keyboard and labelling practices were applied by construction, not measured.
 - ASK language understanding without an LLM is lexical. The held-out accuracy (12/14) comes from a small set and is not a general accuracy claim. The LLM planner path was tested only with a scripted provider.
 - Live provider smoke test was not executed.
 - No load or performance testing.
