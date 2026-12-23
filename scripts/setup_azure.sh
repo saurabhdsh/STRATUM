@@ -49,6 +49,8 @@ if ! command -v psql >/dev/null 2>&1; then
   exit 1
 fi
 
+echo "STRATUM revision: $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+
 EXISTING_DB_URL=""
 if [ -f "$ROOT/.env" ]; then
   EXISTING_DB_URL="$(grep -E '^STRATUM_DATABASE_URL=' "$ROOT/.env" | head -1 | cut -d= -f2- || true)"
@@ -60,9 +62,19 @@ fi
 if [ -z "$DB_PASS" ]; then
   DB_PASS="$(openssl rand -hex 16)"
 fi
+
+PGPORT_DETECTED="${STRATUM_PGPORT:-5432}"
 if command -v sudo >/dev/null 2>&1 && id postgres >/dev/null 2>&1; then
+  sudo systemctl enable --now postgresql >/dev/null 2>&1 || sudo service postgresql start >/dev/null 2>&1 || true
+  if command -v pg_lsclusters >/dev/null 2>&1; then
+    online_port="$(pg_lsclusters -h 2>/dev/null | awk '$4 == "online" { print $3; exit }')"
+    if [ -n "${online_port}" ]; then
+      PGPORT_DETECTED="$online_port"
+    fi
+  fi
+  echo "Using host PostgreSQL on port ${PGPORT_DETECTED}"
   # Always reset the role password so a re-run recovers from a mismatched .env / Postgres pair.
-  sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL
+  sudo -u postgres psql -p "$PGPORT_DETECTED" -v ON_ERROR_STOP=1 <<SQL
 DO \$\$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'stratum') THEN
@@ -77,9 +89,18 @@ SELECT 'CREATE DATABASE stratum_test OWNER stratum' WHERE NOT EXISTS (SELECT FRO
 ALTER DATABASE stratum OWNER TO stratum;
 ALTER DATABASE stratum_test OWNER TO stratum;
 SQL
-  sudo -u postgres psql -d stratum -c "CREATE EXTENSION IF NOT EXISTS vector;"
-  sudo -u postgres psql -d stratum_test -c "CREATE EXTENSION IF NOT EXISTS vector;"
-  DB_URL="postgresql+psycopg://stratum:${DB_PASS}@127.0.0.1:5432/stratum"
+  sudo -u postgres psql -p "$PGPORT_DETECTED" -d stratum -c "CREATE EXTENSION IF NOT EXISTS vector;"
+  sudo -u postgres psql -p "$PGPORT_DETECTED" -d stratum_test -c "CREATE EXTENSION IF NOT EXISTS vector;"
+  DB_URL="postgresql+psycopg://stratum:${DB_PASS}@127.0.0.1:${PGPORT_DETECTED}/stratum"
+  if ! PGPASSWORD="$DB_PASS" psql -h 127.0.0.1 -p "$PGPORT_DETECTED" -U stratum -d stratum -c "SELECT 1" >/dev/null; then
+    echo "TCP login as stratum failed on 127.0.0.1:${PGPORT_DETECTED}." >&2
+    echo "Listener on that port and local clusters:" >&2
+    sudo ss -lntp 2>/dev/null | grep -E ":${PGPORT_DETECTED}\\b" || true
+    pg_lsclusters || true
+    echo "Fix the listener or set STRATUM_PGPORT to the host cluster port, then re-run bash scripts/setup_azure.sh" >&2
+    exit 1
+  fi
+  echo "Postgres login as stratum succeeded"
 else
   stratum_require_psql
   DB_URL="${STRATUM_DATABASE_URL:-postgresql+psycopg://localhost:5432/stratum}"
