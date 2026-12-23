@@ -149,7 +149,7 @@ cd STRATUM
 bash scripts/setup_azure.sh   # installs uv when missing, starts host Postgres, and verifies the stratum login
 nano .env   # paste the same OPENAI_API_KEY used by SEAL
 bash scripts/test_azure_llm.sh
-bash scripts/start_azure.sh
+bash scripts/start_azure.sh   # detaches; closing SSH does not stop STRATUM
 ```
 
 Cognitive Services values (key stays in `.env` only):
