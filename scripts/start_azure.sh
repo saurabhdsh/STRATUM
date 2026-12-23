@@ -32,6 +32,18 @@ stop_pidfile() {
 stop_pidfile "$ROOT/backend/var/azure-backend.pid"
 stop_pidfile "$ROOT/backend/var/azure-frontend.pid"
 
+if [ -f "$ROOT/.env" ]; then
+  db_url="$(grep -E '^STRATUM_DATABASE_URL=' "$ROOT/.env" | head -1 | cut -d= -f2- || true)"
+  if [ -n "$db_url" ]; then
+    export STRATUM_DATABASE_URL="$db_url"
+    export STRATUM_ALEMBIC_URL="$db_url"
+    echo "Database $(printf '%s' "$db_url" | sed -E 's#://([^:/]+):[^@]*@#://\1:***@#')"
+  else
+    echo "STRATUM_DATABASE_URL is missing from .env — re-run bash scripts/setup_azure.sh" >&2
+    exit 1
+  fi
+fi
+
 echo "Starting backend..."
 nohup "$ROOT/scripts/start_backend.sh" >>"$ROOT/backend/var/azure-backend.log" 2>&1 &
 echo $! > "$ROOT/backend/var/azure-backend.pid"
