@@ -3,7 +3,33 @@
 STRATUM_BACKEND="$(cd "$(dirname "${BASH_SOURCE[0]}")/../backend" && pwd)"
 STRATUM_VENV="${STRATUM_BACKEND}/.venv"
 
-stratum_have_uv() { command -v uv >/dev/null 2>&1; }
+stratum_have_uv() {
+  if command -v uv >/dev/null 2>&1; then
+    return 0
+  fi
+  local candidate
+  for candidate in "${HOME}/.local/bin/uv" "${HOME}/.cargo/bin/uv"; do
+    if [ -x "$candidate" ]; then
+      export PATH="$(dirname "$candidate"):$PATH"
+      return 0
+    fi
+  done
+  return 1
+}
+
+stratum_ensure_uv() {
+  if stratum_have_uv; then
+    return 0
+  fi
+  if ! command -v curl >/dev/null 2>&1; then
+    echo "curl is required to install uv" >&2
+    return 1
+  fi
+  echo "uv not found — installing it to ~/.local/bin"
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH="${HOME}/.local/bin:${PATH}"
+  stratum_have_uv || { echo "uv install finished but uv is still not on PATH" >&2; return 1; }
+}
 
 stratum_base_python() {
   for c in python3.12 python3; do

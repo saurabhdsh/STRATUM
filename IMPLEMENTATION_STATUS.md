@@ -7,7 +7,7 @@ Humana reference pilot (2026-12-23): `POST /api/v1/pilot/humana` seeds the Human
 
 Data Studio (2026-12-23): clickable drop zone plus labelled SYNTHETIC sample files (`GET /api/v1/ingestion/samples`, download, one-click profile). Samples are not Humana CRM and are never auto-committed.
 
-Azure VM (2026-12-23): pull/setup follows SEAL on `rapid-build-dev-server`. STRATUM reads the same Cognitive Services values SEAL uses (`OPENAI_BASE_URL=https://exxondemofdr.cognitiveservices.azure.com/openai/v1`, `OPENAI_MODEL=gpt-5-mini`). The key stays in `.env` and is never committed. UI port is 3010 so it does not collide with SEAL on 3000. `scripts/setup_azure.sh` has not been executed on the VM from this repository; the live Cognitive Services call is unverified until a key is pasted on the VM.
+Azure VM (2026-12-23): pull/setup follows SEAL on `rapid-build-dev-server`. STRATUM reads the same Cognitive Services values SEAL uses (`OPENAI_BASE_URL=https://exxondemofdr.cognitiveservices.azure.com/openai/v1`, `OPENAI_MODEL=gpt-5-mini`). The key stays in `.env` and is never committed. UI port is 3010 so it does not collide with SEAL on 3000. `scripts/setup_azure.sh` installs `uv` into `~/.local/bin` when the VM reports that `uv` is missing, and still falls back to pip + `backend/.venv` if that install fails. The live Cognitive Services call is unverified until a key is pasted on the VM.
 
 All nine phases are implemented and verified locally. The items that remain need **external input**:
 - approved LLM/research credentials, to run the live smoke test and real customer research;

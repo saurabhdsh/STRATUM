@@ -72,7 +72,7 @@ bash scripts/test_azure_llm.sh
 bash scripts/start_azure.sh
 ```
 
-The setup script writes the SEAL Cognitive Services endpoint and deployment, without the key:
+`setup_azure.sh` installs `uv` into `~/.local/bin` when the VM does not already have it. The setup script writes the SEAL Cognitive Services endpoint and deployment, without the key:
 
 ```
 STRATUM_LLM_DEFAULT_PROVIDER=openai_compatible

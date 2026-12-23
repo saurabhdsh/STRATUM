@@ -146,7 +146,7 @@ STRATUM does not require Docker. PostgreSQL + pgvector run on the VM. Because th
 ssh azureuser@20.127.186.132
 git clone https://github.com/saurabhdsh/STRATUM.git
 cd STRATUM
-bash scripts/setup_azure.sh
+bash scripts/setup_azure.sh   # installs uv into ~/.local/bin when missing
 nano .env   # paste the same OPENAI_API_KEY used by SEAL
 bash scripts/test_azure_llm.sh
 bash scripts/start_azure.sh

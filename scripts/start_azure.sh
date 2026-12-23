@@ -3,6 +3,7 @@
 # Defaults avoid SEAL's port 3000: frontend 3010, backend 8010 (API stays on localhost; Vite proxies /api).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PATH="${HOME}/.local/bin:${PATH}"
 export STRATUM_BACKEND_HOST="${STRATUM_BACKEND_HOST:-127.0.0.1}"
 export STRATUM_BACKEND_PORT="${STRATUM_BACKEND_PORT:-8010}"
 export STRATUM_FRONTEND_HOST="${STRATUM_FRONTEND_HOST:-0.0.0.0}"

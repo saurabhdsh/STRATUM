@@ -17,16 +17,19 @@ echo "=== STRATUM AI — Azure setup ==="
 echo "Target UI: http://${AZURE_IP}:${APP_PORT}"
 echo "SEAL already uses port 3000 on this VM; STRATUM defaults to ${APP_PORT} / API ${API_PORT}."
 
+export PATH="${HOME}/.local/bin:${PATH}"
+
 if command -v apt-get >/dev/null 2>&1; then
   missing=()
-  command -v python3.12 >/dev/null 2>&1 || missing+=(python3.12 python3.12-venv python3-pip)
+  command -v python3.12 >/dev/null 2>&1 || missing+=(python3.12)
+  # Ubuntu ships python3.12 separately from venv/ensurepip; install these even when python3.12 already exists.
+  missing+=(python3.12-venv python3-pip python3-venv)
   command -v psql >/dev/null 2>&1 || missing+=(postgresql postgresql-contrib)
   command -v npm >/dev/null 2>&1 || missing+=(nodejs npm)
-  if [ "${#missing[@]}" -gt 0 ]; then
-    echo "Installing: ${missing[*]}"
-    sudo apt-get update -y
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}" openssl curl ca-certificates
-  fi
+  command -v curl >/dev/null 2>&1 || missing+=(curl ca-certificates)
+  echo "Installing: ${missing[*]}"
+  sudo apt-get update -y
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}" openssl curl ca-certificates
   if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_available_extensions WHERE name='vector'" 2>/dev/null | grep -q 1; then
     echo "Installing pgvector..."
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql-16-pgvector || \
@@ -38,6 +41,8 @@ fi
 source "$ROOT/scripts/_python.sh"
 # shellcheck source=_postgres.sh
 source "$ROOT/scripts/_postgres.sh"
+
+stratum_ensure_uv || echo "uv install failed — setup will use the pip + venv fallback"
 
 if ! command -v psql >/dev/null 2>&1; then
   echo "PostgreSQL client tools are required. On Ubuntu: sudo apt-get install -y postgresql postgresql-contrib postgresql-16-pgvector" >&2
