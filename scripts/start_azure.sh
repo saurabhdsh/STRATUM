@@ -11,6 +11,9 @@ export STRATUM_FRONTEND_HOST="${STRATUM_FRONTEND_HOST:-0.0.0.0}"
 export STRATUM_FRONTEND_PORT="${STRATUM_FRONTEND_PORT:-3010}"
 
 mkdir -p "$ROOT/backend/var"
+echo "=== Starting STRATUM AI on Azure ==="
+echo "Revision: $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+echo "Backend port ${STRATUM_BACKEND_PORT}, frontend port ${STRATUM_FRONTEND_PORT}"
 
 stop_pidfile() {
   local file="$1"
@@ -29,21 +32,24 @@ stop_pidfile() {
 stop_pidfile "$ROOT/backend/var/azure-backend.pid"
 stop_pidfile "$ROOT/backend/var/azure-frontend.pid"
 
+echo "Starting backend..."
 nohup "$ROOT/scripts/start_backend.sh" >>"$ROOT/backend/var/azure-backend.log" 2>&1 &
 echo $! > "$ROOT/backend/var/azure-backend.pid"
+echo "Starting frontend..."
 nohup bash -c "cd \"$ROOT/frontend\" && npm run dev -- --host \"$STRATUM_FRONTEND_HOST\" --port \"$STRATUM_FRONTEND_PORT\" --strictPort" \
   >>"$ROOT/backend/var/azure-frontend.log" 2>&1 &
 echo $! > "$ROOT/backend/var/azure-frontend.pid"
 
 ok_backend=0
 ok_frontend=0
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  if curl -fsS "http://127.0.0.1:${STRATUM_BACKEND_PORT}/api/v1/health" >/dev/null 2>&1; then
+for i in $(seq 1 30); do
+  if curl -fsS --max-time 2 "http://127.0.0.1:${STRATUM_BACKEND_PORT}/api/v1/health" >/dev/null 2>&1; then
     ok_backend=1
   fi
-  if curl -fsS "http://127.0.0.1:${STRATUM_FRONTEND_PORT}" >/dev/null 2>&1; then
+  if curl -fsS --max-time 2 "http://127.0.0.1:${STRATUM_FRONTEND_PORT}" >/dev/null 2>&1; then
     ok_frontend=1
   fi
+  echo "  wait ${i}/30  backend=$([ "$ok_backend" -eq 1 ] && echo up || echo down)  frontend=$([ "$ok_frontend" -eq 1 ] && echo up || echo down)"
   if [ "$ok_backend" -eq 1 ] && [ "$ok_frontend" -eq 1 ]; then
     break
   fi
