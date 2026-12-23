@@ -54,29 +54,32 @@ if [ -f "$ROOT/.env" ]; then
   EXISTING_DB_URL="$(grep -E '^STRATUM_DATABASE_URL=' "$ROOT/.env" | head -1 | cut -d= -f2- || true)"
 fi
 DB_PASS="${STRATUM_DB_PASSWORD:-}"
+if [ -z "$DB_PASS" ] && [[ "$EXISTING_DB_URL" =~ postgresql\+psycopg://stratum:([^@]+)@ ]]; then
+  DB_PASS="${BASH_REMATCH[1]}"
+fi
 if [ -z "$DB_PASS" ]; then
   DB_PASS="$(openssl rand -hex 16)"
 fi
 if command -v sudo >/dev/null 2>&1 && id postgres >/dev/null 2>&1; then
-  if [ -n "$EXISTING_DB_URL" ] && [[ "$EXISTING_DB_URL" == *"@127.0.0.1:5432/stratum"* ]]; then
-    DB_URL="$EXISTING_DB_URL"
-    sudo -u postgres psql -d stratum -c "CREATE EXTENSION IF NOT EXISTS vector;" >/dev/null
-  else
+  # Always reset the role password so a re-run recovers from a mismatched .env / Postgres pair.
   sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL
 DO \$\$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'stratum') THEN
     CREATE ROLE stratum LOGIN PASSWORD '${DB_PASS}';
+  ELSE
+    ALTER ROLE stratum LOGIN PASSWORD '${DB_PASS}';
   END IF;
 END
 \$\$;
 SELECT 'CREATE DATABASE stratum OWNER stratum' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'stratum')\gexec
 SELECT 'CREATE DATABASE stratum_test OWNER stratum' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'stratum_test')\gexec
+ALTER DATABASE stratum OWNER TO stratum;
+ALTER DATABASE stratum_test OWNER TO stratum;
 SQL
   sudo -u postgres psql -d stratum -c "CREATE EXTENSION IF NOT EXISTS vector;"
   sudo -u postgres psql -d stratum_test -c "CREATE EXTENSION IF NOT EXISTS vector;"
   DB_URL="postgresql+psycopg://stratum:${DB_PASS}@127.0.0.1:5432/stratum"
-  fi
 else
   stratum_require_psql
   DB_URL="${STRATUM_DATABASE_URL:-postgresql+psycopg://localhost:5432/stratum}"
@@ -104,7 +107,7 @@ upsert_env() {
     # Keep an existing non-empty secret; always refresh non-secret Azure wiring when empty.
     local current
     current="$(grep -E "^${key}=" "$ROOT/.env" | head -1 | cut -d= -f2-)"
-    if [ -n "$current" ] && [ "$key" != "OPENAI_BASE_URL" ] && [ "$key" != "OPENAI_MODEL" ] && [ "$key" != "STRATUM_LLM_DEFAULT_PROVIDER" ]; then
+    if [ -n "$current" ] && [ "$key" != "OPENAI_BASE_URL" ] && [ "$key" != "OPENAI_MODEL" ] && [ "$key" != "STRATUM_LLM_DEFAULT_PROVIDER" ] && [ "$key" != "STRATUM_DATABASE_URL" ] && [ "$key" != "STRATUM_CORS_ORIGINS" ] && [ "$key" != "STRATUM_ENVIRONMENT" ]; then
       return
     fi
   fi
