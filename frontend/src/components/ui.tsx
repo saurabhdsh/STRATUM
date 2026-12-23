@@ -193,7 +193,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: string }[]; value: string; onChange: (id: string) => void }) {
   return (
-    <div role="tablist" className="mb-3 flex gap-1 border-b border-line">
+    <div role="tablist" className="mb-3 flex flex-wrap gap-1 border-b border-line">
       {tabs.map((t) => (
         <button key={t.id} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
           className={cx("-mb-px border-b-2 px-3 py-1.5 text-[13px]", value === t.id ? "border-accent font-medium text-ink" : "border-transparent text-muted hover:text-ink")}>

@@ -38,9 +38,9 @@ export function Login() {
         <div className="px-12 pb-12">
           <div className="text-[15px] font-semibold uppercase tracking-[0.24em] text-white/40">STRATUM</div>
           <h1 className="mt-2 text-5xl font-semibold leading-tight text-white" style={{ letterSpacing: "-0.025em" }}>
-            Account<br />Intelligence
+            Pipeline<br />Growth
           </h1>
-          <p className="mt-4 text-[15px] text-white/50">From customer intelligence to revenue acceleration.</p>
+          <p className="mt-4 text-[15px] text-white/50">Whitespace Analysis to Pipeline Creation</p>
         </div>
       </section>
 

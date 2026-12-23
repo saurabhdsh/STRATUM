@@ -55,7 +55,7 @@ How a run executes:
 
 ## LLM gateway (`app/llm`)
 
-- **Providers.** Adapters exist for Anthropic (official SDK, structured JSON-schema output), OpenAI, Azure OpenAI, OpenAI-compatible, Gemini and Bedrock. The tier (`economical` or `strong`) selects the model, and models are configurable per tier.
+- **Providers.** Adapters exist for Anthropic (official SDK, structured JSON-schema output), OpenAI, Azure OpenAI, OpenAI-compatible, Gemini and Bedrock. The tier (`economical` or `strong`) selects the model, and models are configurable per tier. The SEAL Azure VM path uses the Cognitive Services OpenAI-compatible base `https://exxondemofdr.cognitiveservices.azure.com/openai/v1` and deployment `gpt-5-mini` via `OPENAI_BASE_URL` / `OPENAI_MODEL` / `OPENAI_API_KEY`. Classic Azure deployments (`AZURE_OPENAI_ENDPOINT` resource root) remain supported.
 - **Data policy.** `STRATUM_LLM_ALLOW_CONFIDENTIAL=false` blocks account data from being sent to a provider (`PolicyViolation`, 403).
 - **Prompt-injection defences.** All untrusted content (documents, web pages, tool output) is wrapped in delimited, labelled blocks (`wrap_untrusted`). A system guard instructs the model to treat that content as data. `detect_injection` flags common injection patterns in the trace.
 - **Output handling.** Output is validated against a JSON schema, with one corrective retry. Persistent invalid output raises `LLMOutputInvalid`.

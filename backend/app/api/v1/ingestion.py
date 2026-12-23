@@ -54,7 +54,7 @@ def list_jobs(account_id: str, user: User = CurrentUser, db: Session = DB):
 def get_job(account_id: str, job_id: str, user: User = CurrentUser, db: Session = DB):
     require_account(db, user, account_id)
     job = svc.get_job(db, account_id, job_id)
-    return {**_job_out(job, include_profile=True),
+    return {**_job_out(job, include_profile=True), "preview": job.preview,
             "mappings": [{"sheet_name": m.sheet_name, "sheet_role": m.sheet_role, "header_rows": m.header_rows,
                           "data_start_row": m.data_start_row, "columns": m.columns, "defaults": m.defaults, "status": m.status}
                          for m in svc.mappings(db, job.id)]}

@@ -59,6 +59,30 @@ STRATUM_LLM_RUN_BUDGET_USD=2.0
 
 Administration → Integrations shows each provider as not configured, credentials present or default, with masked credentials and a **Test** button.
 
+### Azure VM (same host and Cognitive Services as SEAL)
+
+STRATUM can be pulled onto `rapid-build-dev-server` the same way as SEAL. SEAL already publishes UI port **3000**, so STRATUM uses **3010**. Docker is not required.
+
+```bash
+git clone https://github.com/saurabhdsh/STRATUM.git
+cd STRATUM
+bash scripts/setup_azure.sh
+# paste the same OPENAI_API_KEY SEAL uses into .env
+bash scripts/test_azure_llm.sh
+bash scripts/start_azure.sh
+```
+
+The setup script writes the SEAL Cognitive Services endpoint and deployment, without the key:
+
+```
+STRATUM_LLM_DEFAULT_PROVIDER=openai_compatible
+OPENAI_BASE_URL=https://exxondemofdr.cognitiveservices.azure.com/openai/v1
+OPENAI_MODEL=gpt-5-mini
+OPENAI_API_KEY=
+```
+
+`OPENAI_MODEL` is the Azure **deployment name**. Open NSG inbound TCP **3010**. Account data is not sent to the model until `STRATUM_LLM_ALLOW_CONFIDENTIAL=true` after data-handling approval. See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md).
+
 ## Tests
 
 ```bash
@@ -73,7 +97,7 @@ Live-provider smoke tests are opt-in (`STRATUM_LIVE_TESTS=1`) and are reported a
 ```
 backend/    FastAPI app (app/), Alembic migrations, tests, scripts (seed/reset/doc generation), evals
 frontend/   React app (src/pages = the 11 screens), Playwright e2e (e2e/)
-scripts/    setup.sh, dev.sh, start_backend.sh, start_frontend.sh, seed_demo.sh, e2e_backend.sh
+scripts/    setup.sh, setup_azure.sh, start_azure.sh, test_azure_llm.sh, dev.sh, start_backend.sh, start_frontend.sh, seed_demo.sh, e2e_backend.sh
 *.md        architecture, data model, ontology, agents, ingestion, scoring, API, security, evaluation, deployment, limitations
 ```
 

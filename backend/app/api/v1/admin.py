@@ -36,7 +36,7 @@ def integrations(user: User = CurrentUser, db: Session = DB):
         creds = PROVIDER_ENV.get(i.name)
         if creds is not None:
             present = all(getattr(s, c) for c in creds)
-            state = ("default_provider" if s.llm_default_provider == i.name else "credentials_present") if present else "not_configured"
+            state = ("default_provider" if s.resolved_llm_provider() == i.name else "credentials_present") if present else "not_configured"
             masked = {c: mask_secret(getattr(s, c)) if "key" in c else getattr(s, c) for c in creds}
         elif i.name == "malware_scan":
             state, masked = "not_configured", {}
@@ -46,8 +46,9 @@ def integrations(user: User = CurrentUser, db: Session = DB):
                     "last_test_at": i.last_test_at.isoformat() if i.last_test_at else None, "last_test_message": i.last_test_message,
                     "note": "No integration API is assumed; approved contracts must be supplied." if i.kind in
                             ("knowledge_fabric", "governance", "evaluation", "cost", "crm", "revenue") else None})
-    return {"integrations": out, "llm": {"default_provider": s.llm_default_provider or None, "economical_model": s.llm_economical_model,
-                                         "strong_model": s.llm_strong_model, "allow_confidential": s.llm_allow_confidential,
+    return {"integrations": out, "llm": {"default_provider": s.resolved_llm_provider() or None,
+                                         "economical_model": s.llm_economical_model or s.openai_model,
+                                         "strong_model": s.llm_strong_model or s.openai_model, "allow_confidential": s.llm_allow_confidential,
                                          "run_budget_usd": s.llm_run_budget_usd},
             "embedding_provider": s.embedding_provider}
 

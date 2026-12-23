@@ -4,7 +4,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -50,11 +50,26 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 60.0
     openai_api_key: str | None = Field(default=None, validation_alias="OPENAI_API_KEY")
     anthropic_api_key: str | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
-    azure_openai_api_key: str | None = Field(default=None, validation_alias="AZURE_OPENAI_API_KEY")
-    azure_openai_endpoint: str | None = Field(default=None, validation_alias="AZURE_OPENAI_ENDPOINT")
+    azure_openai_api_key: str | None = Field(
+        default=None, validation_alias=AliasChoices("AZURE_OPENAI_API_KEY", "OPENAI_API_KEY"),
+        description="Azure Cognitive Services / Azure OpenAI key. OPENAI_API_KEY is accepted so the SEAL Azure VM .env can be reused. Never commit it.",
+    )
+    azure_openai_endpoint: str | None = Field(
+        default=None, validation_alias=AliasChoices("AZURE_OPENAI_ENDPOINT", "OPENAI_BASE_URL"),
+        description="Azure resource root (https://<resource>.cognitiveservices.azure.com) or the OpenAI-compatible base (.../openai/v1).",
+    )
     gemini_api_key: str | None = Field(default=None, validation_alias="GEMINI_API_KEY")
-    openai_compatible_base_url: str | None = None
-    openai_compatible_api_key: str | None = None
+    openai_compatible_base_url: str | None = Field(
+        default=None, validation_alias=AliasChoices("STRATUM_OPENAI_COMPATIBLE_BASE_URL", "OPENAI_BASE_URL"),
+        description="OpenAI-compatible base URL. On the SEAL Azure VM this is https://exxondemofdr.cognitiveservices.azure.com/openai/v1.",
+    )
+    openai_compatible_api_key: str | None = Field(
+        default=None, validation_alias=AliasChoices("STRATUM_OPENAI_COMPATIBLE_API_KEY", "OPENAI_API_KEY", "AZURE_OPENAI_API_KEY"),
+    )
+    openai_model: str | None = Field(
+        default=None, validation_alias=AliasChoices("OPENAI_MODEL", "STRATUM_OPENAI_MODEL"),
+        description="Deployment name used for both LLM tiers when STRATUM_LLM_*_MODEL is unset. On the SEAL Azure resource this is gpt-5-mini.",
+    )
 
     # Embeddings
     embedding_provider: str = "hashing"  # "hashing" (local lexical, deterministic) | "openai"
@@ -85,6 +100,16 @@ class Settings(BaseSettings):
         if "localhost" in self.database_url and "sslmode" not in self.database_url:
             problems.append("STRATUM_DATABASE_URL points at localhost without sslmode; use the managed PostgreSQL URL")
         return problems
+
+    def resolved_llm_provider(self) -> str | None:
+        """Explicit STRATUM_LLM_DEFAULT_PROVIDER, otherwise Azure/OpenAI-compatible URL from the SEAL-style .env."""
+        if self.llm_default_provider:
+            return self.llm_default_provider
+        if self.openai_compatible_base_url:
+            return "openai_compatible"
+        if self.azure_openai_endpoint and (self.azure_openai_api_key or self.openai_api_key):
+            return "azure_openai"
+        return None
 
 
 @lru_cache

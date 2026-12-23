@@ -93,10 +93,10 @@ FK: account_id → accounts; business_unit_id → business_units; ingestion_job_
 **`account_revenue`**: `id`* varchar, `account_id`* varchar, `business_unit_id` varchar, `practice_id` varchar, `period_start`* date, `period_end`* date, `revenue_type`* varchar, `amount`* numeric, `currency`* varchar, `classification`* varchar, `ingestion_job_id` varchar, `source_row`* jsonb, `created_at`* datetime, `updated_at`* datetime  
 FK: account_id → accounts; business_unit_id → business_units; ingestion_job_id → ingestion_jobs; practice_id → service_practices  
 
-**`competitors`**: `id`* varchar, `name`* varchar, `aliases`* jsonb, `created_at`* datetime, `updated_at`* datetime  
+**`competitors`**: `id`* varchar, `name`* varchar, `aliases`* jsonb, `origin`* varchar, `created_at`* datetime, `updated_at`* datetime  
 Unique: (name)  
 
-**`competitor_presence`**: `id`* varchar, `account_id`* varchar, `competitor_id`* varchar, `business_unit_id` varchar, `practice_id` varchar, `description`* text, `contract_end` date, `classification`* varchar, `created_at`* datetime, `updated_at`* datetime  
+**`competitor_presence`**: `id`* varchar, `account_id`* varchar, `competitor_id`* varchar, `business_unit_id` varchar, `practice_id` varchar, `description`* text, `contract_end` date, `classification`* varchar, `relationship`* varchar, `evidence_ids`* jsonb, `created_by` varchar, `created_at`* datetime, `updated_at`* datetime  
 FK: account_id → accounts; business_unit_id → business_units; competitor_id → competitors; practice_id → service_practices  
 
 **`crm_opportunities`**: `id`* varchar, `account_id`* varchar, `source_system`* varchar, `crm_id`* varchar, `id_resolution`* varchar, `first_ingestion_job_id` varchar, `latest_snapshot_id` varchar, `name` varchar, `business_unit_id` varchar, `raw_stage` varchar, `normalized_stage`* varchar, `qualification_state`* varchar, `amount` numeric, `amount_type`* varchar, `amount_status`* varchar, `currency` varchar, `close_date` date, `owner` varchar, `snapshot_date` date, `is_active`* boolean, `created_at`* datetime, `updated_at`* datetime  
@@ -112,13 +112,14 @@ FK: business_unit_id → business_units; opportunity_id → crm_opportunities; p
 Unique: (snapshot_id, practice_id)  
 
 **`service_practices`**: `id`* varchar, `name`* varchar, `code` varchar, `category` varchar, `description`* text, `aliases`* jsonb, `taxonomy_version`* varchar, `approved`* boolean, `origin`* varchar, `sort_order`* integer, `created_at`* datetime, `updated_at`* datetime  
-Unique: (code); (name)  
+Unique: (name); (code)  
 
 **`capabilities`**: `id`* varchar, `practice_id`* varchar, `name`* varchar, `description`* text, `industries`* jsonb, `problems_addressed`* jsonb, `processes`* jsonb, `accelerators`* jsonb, `reference_engagements`* jsonb, `outcomes`* jsonb, `prerequisites`* jsonb, `keywords`* jsonb, `maturity` varchar, `is_ai`* boolean, `owner` varchar, `source_documents`* jsonb, `catalog_version`* varchar, `approved`* boolean, `classification`* varchar, `created_at`* datetime, `updated_at`* datetime  
 FK: practice_id → service_practices  
 
-**`solutions`**: `id`* varchar, `capability_id` varchar, `name`* varchar, `description`* text, `industries`* jsonb, `classification`* varchar, `created_at`* datetime, `updated_at`* datetime  
-FK: capability_id → capabilities  
+**`solutions`**: `id`* varchar, `capability_id` varchar, `practice_id` varchar, `name`* varchar, `offering_type`* varchar, `description`* text, `aliases`* jsonb, `industries`* jsonb, `problems_addressed`* jsonb, `keywords`* jsonb, `outcomes`* jsonb, `prerequisites`* jsonb, `applies_to`* jsonb, `is_ai`* boolean, `owner` varchar, `source_documents`* jsonb, `catalog_version`* varchar, `approved`* boolean, `classification`* varchar, `created_at`* datetime, `updated_at`* datetime  
+FK: capability_id → capabilities; practice_id → service_practices  
+Unique: (name)  
 
 **`stage_mappings`**: `id`* varchar, `account_id` varchar, `source_system`* varchar, `raw_stage`* varchar, `normalized_stage`* varchar, `qualification_state`* varchar, `is_open`* boolean, `created_at`* datetime, `updated_at`* datetime  
 FK: account_id → accounts  
@@ -130,9 +131,9 @@ Unique: (account_id, source_system, raw_stage)
 FK: account_id → accounts; business_unit_id → business_units; practice_id → service_practices  
 Unique: (account_id, dedupe_key)  
 
-**`opportunity_hypotheses`**: `id`* varchar, `code`* varchar, `account_id`* varchar, `business_unit_id` varchar, `practice_id` varchar, `whitespace_candidate_id` varchar, `whitespace_class`* varchar, `title`* varchar, `business_problem`* text, `priority_id` varchar, `triggering_signal_ids`* jsonb, `tcs_presence`* varchar, `related_crm_opportunity_ids`* jsonb, `capability_ids`* jsonb, `solution_summary`* text, `expected_outcomes`* jsonb, `value_low` numeric, `value_high` numeric, `value_currency` varchar, `value_period` varchar, `value_method` text, `value_assumptions`* jsonb, `value_classification`* varchar, `supporting_evidence_ids`* jsonb, `contradicting_evidence_ids`* jsonb, `assumptions`* jsonb, `risks`* jsonb, `next_action` text, `required_validation`* jsonb, `classification`* varchar, `lifecycle_state`* varchar, `dedupe_key`* varchar, `duplicate_of` varchar, `version`* integer, `origin`* varchar, `agent_run_id` varchar, `validation_status`* varchar, `validation_findings`* jsonb, `owner_user_id` varchar, `created_at`* datetime, `updated_at`* datetime  
+**`opportunity_hypotheses`**: `id`* varchar, `code`* varchar, `account_id`* varchar, `business_unit_id` varchar, `practice_id` varchar, `whitespace_candidate_id` varchar, `whitespace_class`* varchar, `title`* varchar, `business_problem`* text, `priority_id` varchar, `triggering_signal_ids`* jsonb, `tcs_presence`* varchar, `related_crm_opportunity_ids`* jsonb, `capability_ids`* jsonb, `offering_matches`* jsonb, `engagement_recommendations`* jsonb, `solution_summary`* text, `expected_outcomes`* jsonb, `value_low` numeric, `value_high` numeric, `value_currency` varchar, `value_period` varchar, `value_method` text, `value_assumptions`* jsonb, `value_classification`* varchar, `supporting_evidence_ids`* jsonb, `contradicting_evidence_ids`* jsonb, `assumptions`* jsonb, `risks`* jsonb, `next_action` text, `required_validation`* jsonb, `classification`* varchar, `lifecycle_state`* varchar, `dedupe_key`* varchar, `duplicate_of` varchar, `version`* integer, `origin`* varchar, `agent_run_id` varchar, `validation_status`* varchar, `validation_findings`* jsonb, `owner_user_id` varchar, `created_at`* datetime, `updated_at`* datetime  
 FK: account_id → accounts; business_unit_id → business_units; owner_user_id → users; practice_id → service_practices; priority_id → strategic_priorities; whitespace_candidate_id → whitespace_candidates  
-Unique: (account_id, dedupe_key); (code)  
+Unique: (code); (account_id, dedupe_key)  
 
 **`opportunity_scores`**: `id`* varchar, `hypothesis_id`* varchar, `policy_id`* varchar, `policy_version`* integer, `factors`* jsonb, `commercial_attractiveness` float, `evidence_confidence` float, `confidence_components`* jsonb, `effective_priority` float, `right_to_win` float, `right_to_win_components`* jsonb, `scoring_coverage`* float, `status`* varchar, `is_current`* boolean, `inputs_hash`* varchar, `created_at`* datetime, `updated_at`* datetime  
 FK: hypothesis_id → opportunity_hypotheses; policy_id → scoring_policies  

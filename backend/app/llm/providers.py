@@ -153,26 +153,55 @@ class OpenAIProvider:
                            tokens_out=u.get("completion_tokens", 0), stop_reason=choice.get("finish_reason"))
 
 
+def is_azure_openai_url(url: str | None) -> bool:
+    if not url:
+        return False
+    host = url.lower()
+    return any(marker in host for marker in ("cognitiveservices.azure.com", "openai.azure.com", "services.ai.azure.com"))
+
+
+def azure_uses_v1(endpoint: str) -> bool:
+    return "/openai/v1" in endpoint.rstrip("/").lower()
+
+
 class AzureOpenAIProvider(OpenAIProvider):
     name = "azure_openai"
 
     def __init__(self, api_key: str, endpoint: str, api_version: str = "2024-10-21", http_client: httpx.Client | None = None):
-        super().__init__(api_key, endpoint, http_client)
+        super().__init__(api_key, endpoint, http_client, json_schema_mode=True)
         self.api_version = api_version
 
     def _url(self, req):  # model == deployment name on Azure
+        if azure_uses_v1(self.base_url):
+            base = self.base_url.rstrip("/")
+            if not base.endswith("/openai/v1"):
+                base = base[: base.lower().index("/openai/v1")] + "/openai/v1"
+            return f"{base}/chat/completions"
         return f"{self.base_url}/openai/deployments/{req.model}/chat/completions?api-version={self.api_version}"
 
     def _headers(self):
+        if azure_uses_v1(self.base_url):
+            # SEAL's Cognitive Services v1 path accepts Bearer; api-key is kept for classic Azure clients.
+            return {"Authorization": f"Bearer {self.api_key}", "api-key": self.api_key}
         return {"api-key": self.api_key}
 
 
 class OpenAICompatibleProvider(OpenAIProvider):
-    """Local/self-hosted OpenAI-compatible endpoints (vLLM, Ollama, LM Studio...). JSON-object mode by default."""
+    """Local/self-hosted OpenAI-compatible endpoints (vLLM, Ollama, LM Studio...). JSON-object mode by default.
+
+    Azure Cognitive Services /openai/v1 (the SEAL VM path) uses JSON-schema mode and Bearer auth.
+    """
     name = "openai_compatible"
 
-    def __init__(self, base_url: str, api_key: str | None = None, http_client: httpx.Client | None = None, json_schema_mode: bool = False):
-        super().__init__(api_key or "not-needed", base_url, http_client, json_schema_mode)
+    def __init__(self, base_url: str, api_key: str | None = None, http_client: httpx.Client | None = None, json_schema_mode: bool | None = None):
+        azure = is_azure_openai_url(base_url) or azure_uses_v1(base_url)
+        super().__init__(api_key or "not-needed", base_url, http_client, json_schema_mode if json_schema_mode is not None else azure)
+
+    def _headers(self):
+        headers = super()._headers()
+        if is_azure_openai_url(self.base_url) or azure_uses_v1(self.base_url):
+            headers["api-key"] = self.api_key
+        return headers
 
 
 class GeminiProvider:
@@ -219,10 +248,14 @@ class BedrockProvider(AnthropicProvider):
         self.client = client
 
 
+def resolved_llm_provider() -> str | None:
+    return get_settings().resolved_llm_provider()
+
+
 def build_provider(name: str | None) -> object:
     s = get_settings()
     if not name:
-        raise ProviderNotConfigured("No LLM provider configured (set STRATUM_LLM_DEFAULT_PROVIDER)")
+        raise ProviderNotConfigured("No LLM provider configured (set STRATUM_LLM_DEFAULT_PROVIDER or OPENAI_BASE_URL)")
     if name == "anthropic":
         # SDK also resolves ANTHROPIC_AUTH_TOKEN / `ant auth login` profiles when no key is set.
         return AnthropicProvider(api_key=s.anthropic_api_key)
@@ -231,17 +264,21 @@ def build_provider(name: str | None) -> object:
             raise ProviderNotConfigured("OPENAI_API_KEY is not set")
         return OpenAIProvider(s.openai_api_key)
     if name == "azure_openai":
-        if not (s.azure_openai_api_key and s.azure_openai_endpoint):
-            raise ProviderNotConfigured("AZURE_OPENAI_API_KEY / AZURE_OPENAI_ENDPOINT are not set")
-        return AzureOpenAIProvider(s.azure_openai_api_key, s.azure_openai_endpoint)
+        key = s.azure_openai_api_key or s.openai_api_key
+        endpoint = s.azure_openai_endpoint or s.openai_compatible_base_url
+        if not (key and endpoint):
+            raise ProviderNotConfigured("AZURE_OPENAI_API_KEY / AZURE_OPENAI_ENDPOINT (or OPENAI_API_KEY / OPENAI_BASE_URL) are not set")
+        return AzureOpenAIProvider(key, endpoint)
     if name == "gemini":
         if not s.gemini_api_key:
             raise ProviderNotConfigured("GEMINI_API_KEY is not set")
         return GeminiProvider(s.gemini_api_key)
     if name == "openai_compatible":
-        if not s.openai_compatible_base_url:
-            raise ProviderNotConfigured("STRATUM_OPENAI_COMPATIBLE_BASE_URL is not set")
-        return OpenAICompatibleProvider(s.openai_compatible_base_url, s.openai_compatible_api_key)
+        base = s.openai_compatible_base_url or s.azure_openai_endpoint
+        if not base:
+            raise ProviderNotConfigured("STRATUM_OPENAI_COMPATIBLE_BASE_URL or OPENAI_BASE_URL is not set")
+        key = s.openai_compatible_api_key or s.openai_api_key or s.azure_openai_api_key
+        return OpenAICompatibleProvider(base, key)
     if name == "bedrock":
         region = os.environ.get("AWS_REGION")
         if not region:
@@ -255,7 +292,9 @@ def model_for(provider: str, tier: str) -> str:
     explicit = s.llm_economical_model if tier == "economical" else s.llm_strong_model
     if explicit:
         return explicit
+    if s.openai_model and provider in {"openai", "azure_openai", "openai_compatible"}:
+        return s.openai_model
     default = DEFAULT_MODELS.get(provider, {}).get(tier)
     if not default:
-        raise ProviderNotConfigured(f"No {tier} model configured for provider '{provider}' (set STRATUM_LLM_{tier.upper()}_MODEL)")
+        raise ProviderNotConfigured(f"No {tier} model configured for provider '{provider}' (set STRATUM_LLM_{tier.upper()}_MODEL or OPENAI_MODEL)")
     return default

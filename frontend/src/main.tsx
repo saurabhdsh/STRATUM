@@ -8,6 +8,7 @@ import { AppProvider } from "./components/AppContext";
 import { Layout } from "./components/Layout";
 import { Login } from "./pages/Login";
 import { Dashboard } from "./pages/Dashboard";
+import { PipelineStory } from "./pages/PipelineStory";
 import { BusinessMap } from "./pages/BusinessMap";
 import { Presence } from "./pages/Presence";
 import { Heatmap } from "./pages/Heatmap";
@@ -35,6 +36,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/login" element={<Login />} />
           <Route element={<Protected />}>
             <Route index element={<Dashboard />} />
+            <Route path="whitespace-pipeline" element={<PipelineStory />} />
             <Route path="business-map" element={<BusinessMap />} />
             <Route path="presence" element={<Presence />} />
             <Route path="heatmap" element={<Heatmap />} />

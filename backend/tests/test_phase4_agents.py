@@ -11,7 +11,7 @@ from app.core.config import get_settings
 from app.llm import gateway as gw_mod
 from app.llm.base import LLMRequest, PolicyViolation, ProviderCallFailed
 from app.llm.providers import (
-    AnthropicProvider, AzureOpenAIProvider, GeminiProvider, OpenAICompatibleProvider, OpenAIProvider, strict_schema,
+    AnthropicProvider, AzureOpenAIProvider, GeminiProvider, OpenAICompatibleProvider, OpenAIProvider, model_for, strict_schema,
 )
 from app.llm.testing import ScriptedProvider
 from app.services.worker import run_one
@@ -67,6 +67,42 @@ def test_azure_gemini_compatible_contracts():
         assert json.loads(req.content)["response_format"] == {"type": "json_object"}
         return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}]})
     OpenAICompatibleProvider("http://localhost:11434/v1", http_client=_mock(local)).complete(REQ)
+
+    def az_v1(req):
+        assert str(req.url).endswith("/openai/v1/chat/completions")
+        assert req.headers["authorization"] == "Bearer k" and req.headers["api-key"] == "k"
+        body = json.loads(req.content)
+        assert body["model"] == "gpt-5-mini" and body["response_format"]["type"] == "json_schema"
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}], "usage": {}})
+    AzureOpenAIProvider("k", "https://exxondemofdr.cognitiveservices.azure.com/openai/v1", http_client=_mock(az_v1)).complete(
+        LLMRequest(**{**REQ.__dict__, "model": "gpt-5-mini"}))
+
+    def seal(req):
+        assert str(req.url) == "https://exxondemofdr.cognitiveservices.azure.com/openai/v1/chat/completions"
+        assert req.headers["authorization"] == "Bearer k"
+        assert json.loads(req.content)["response_format"]["type"] == "json_schema"
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}]})
+    OpenAICompatibleProvider("https://exxondemofdr.cognitiveservices.azure.com/openai/v1", "k", http_client=_mock(seal)).complete(
+        LLMRequest(**{**REQ.__dict__, "model": "gpt-5-mini"}))
+
+
+def test_seal_azure_env_aliases(monkeypatch):
+    from app.core.config import Settings, get_settings
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://exxondemofdr.cognitiveservices.azure.com/openai/v1")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-azure-key")
+    monkeypatch.setenv("OPENAI_MODEL", "gpt-5-mini")
+    monkeypatch.delenv("STRATUM_LLM_DEFAULT_PROVIDER", raising=False)
+    monkeypatch.delenv("STRATUM_LLM_ECONOMICAL_MODEL", raising=False)
+    monkeypatch.delenv("STRATUM_LLM_STRONG_MODEL", raising=False)
+    s = Settings()
+    assert s.openai_compatible_base_url.endswith("/openai/v1")
+    assert s.openai_compatible_api_key == "test-azure-key"
+    assert s.resolved_llm_provider() == "openai_compatible"
+    get_settings.cache_clear()
+    monkeypatch.setattr("app.llm.providers.get_settings", lambda: s)
+    assert model_for("openai_compatible", "economical") == "gpt-5-mini"
+    assert model_for("openai_compatible", "strong") == "gpt-5-mini"
+    get_settings.cache_clear()
 
 
 def test_anthropic_contract():

@@ -134,6 +134,38 @@ git pull && (cd backend && uv sync --frozen && uv run alembic upgrade head) && (
 sudo systemctl restart stratum-api stratum-worker
 ```
 
+## Azure VM (same server as SEAL)
+
+This path is for `rapid-build-dev-server` (`azureuser`, public IP `20.127.186.132`). It has **not** been executed against that VM from this repository. It follows the SEAL pull/setup pattern and uses the same Azure Cognitive Services resource.
+
+SEAL already serves `http://20.127.186.132:3000`. STRATUM therefore defaults to UI port **3010** and API port **8010**. The API stays on localhost; the Vite dev server proxies `/api`. Open inbound TCP **3010** on `rapid-build-dev-server-nsg`.
+
+STRATUM does not require Docker. PostgreSQL + pgvector run on the VM. Because the database is local and the UI is plain HTTP, `scripts/setup_azure.sh` sets `STRATUM_ENVIRONMENT=development`. The production startup guard (managed Postgres TLS, non-localhost CORS, no localhost database) remains in force for `STRATUM_ENVIRONMENT=production`.
+
+```bash
+ssh azureuser@20.127.186.132
+git clone https://github.com/saurabhdsh/STRATUM.git
+cd STRATUM
+bash scripts/setup_azure.sh
+nano .env   # paste the same OPENAI_API_KEY used by SEAL
+bash scripts/test_azure_llm.sh
+bash scripts/start_azure.sh
+```
+
+Cognitive Services values (key stays in `.env` only):
+
+```
+STRATUM_LLM_DEFAULT_PROVIDER=openai_compatible
+OPENAI_API_KEY=
+OPENAI_BASE_URL=https://exxondemofdr.cognitiveservices.azure.com/openai/v1
+OPENAI_MODEL=gpt-5-mini
+STRATUM_LLM_ALLOW_CONFIDENTIAL=false
+```
+
+`OPENAI_BASE_URL` must include `/openai/v1`. `gpt-5-mini` is the deployment name on this resource. `scripts/test_azure_llm.sh` posts a PONG check and never prints the key.
+
+LLM steps that would send account data stay blocked until `STRATUM_LLM_ALLOW_CONFIDENTIAL=true` is set after approval. Failed model calls are recorded as failures; STRATUM does not invent a substitute response.
+
 ## Remaining production requirements
 
 These are not done; see KNOWN_LIMITATIONS:

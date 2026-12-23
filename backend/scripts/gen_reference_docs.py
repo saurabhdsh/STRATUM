@@ -84,7 +84,14 @@ def env_example() -> str:
              "# Copy to .env (repo root or backend/) and fill in. NEVER commit real secrets.", ""]
     secretish = ("key", "secret", "password")
     for name, f in Settings.model_fields.items():
-        env = (f.validation_alias if isinstance(f.validation_alias, str) else f"STRATUM_{name.upper()}")
+        alias = f.validation_alias
+        if isinstance(alias, str):
+            env = alias
+        elif alias is not None and getattr(alias, "choices", None):
+            first = alias.choices[0]
+            env = first if isinstance(first, str) else f"STRATUM_{name.upper()}"
+        else:
+            env = f"STRATUM_{name.upper()}"
         default = f.default
         if any(s in name for s in secretish) or default is None:
             val = ""

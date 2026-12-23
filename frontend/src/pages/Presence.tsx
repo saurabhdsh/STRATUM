@@ -35,7 +35,9 @@ export function Presence() {
           value={revenue.error ? "Withheld" : revenue.data?.status === "actual" ? byCurrency(revenue.data.amount_by_currency) : "Unknown"} note={revenue.error ? "No financial access" : revenue.data?.note} />
         <Kpi tone="verified" label="Engagements on record" value={eng.data?.length ?? "—"} note={`${eng.data?.filter((x) => x.classification === "actual").length ?? 0} actual / verified`} />
         <Kpi tone="unknown" label="BU × practice cells with presence data" value={totalCells ? `${known} / ${totalCells}` : "—"} note="The rest are unknown coverage, not zero" />
-        <Kpi tone="unknown" label="Addressable spend" value="Not estimated" note="No defensible spend source supplied. STRATUM does not invent spend." />
+        <Kpi tone="unknown" label="Addressable spend"
+          value={(() => { const m = metrics.data?.find((x) => x.metric_name === "addressable_spend"); return m?.value != null ? money(m.value, m.currency) : "Not estimated"; })()}
+          note={(() => { const m = metrics.data?.find((x) => x.metric_name === "addressable_spend"); return m ? `${m.classification} — not verified spend` : "No defensible spend source supplied. STRATUM does not invent spend."; })()} />
       </div>
       {revenue.error ? <ErrorView error={revenue.error} /> : null}
       {!coverage.data?.data_availability?.revenue && !coverage.data?.data_availability?.engagements && <Notice tone="warn">No revenue or engagement data has been supplied for this account. Load an engagement/revenue workbook in Data Studio or record engagements below. Until then presence is unknown, which is different from absent.</Notice>}
@@ -44,7 +46,7 @@ export function Presence() {
           <Async q={coverage}>{() => (Object.keys(states).length === 0 ? <div className="text-xs text-muted">All cells unknown.</div> :
             <div className="space-y-1.5 text-[13px]">{Object.entries(states).map(([s, n]) => <div key={s} className="flex justify-between"><Badge value={s} /><span className="num">{n}</span></div>)}</div>)}</Async>
         </Card>
-        <Card title="Customer financial metrics" subtitle="Source-backed metrics only, each with classification.">
+        <Card title="Customer financial metrics" subtitle="Each metric keeps its classification. Illustrative spend is not verified.">
           <Async q={metrics} empty={(d) => !d.length && <div className="text-xs text-muted">No financial metrics recorded.</div>}>{(d) => <Table dense rows={d} columns={[
             { key: "metric_name", label: "Metric" }, { key: "v", label: "Value", align: "right", render: (r) => (r.value != null ? `${r.currency ?? ""} ${r.value} ${r.unit ?? ""}` : r.range_low ? `${r.range_low}–${r.range_high}` : "—") },
             { key: "period", label: "Period" }, { key: "c", label: "Class", render: (r) => <Badge value={r.classification} /> }]} />}</Async>

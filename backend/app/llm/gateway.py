@@ -18,7 +18,7 @@ from app.core.db import SessionLocal
 from app.llm.base import (
     BudgetExceeded, LLMOutputInvalid, LLMRequest, PolicyViolation, ProviderCallFailed, ProviderNotConfigured,
 )
-from app.llm.providers import build_provider, model_for, price
+from app.llm.providers import build_provider, model_for, price, resolved_llm_provider
 from app.models import ModelUsage
 
 T = TypeVar("T", bound=BaseModel)
@@ -73,7 +73,7 @@ class Gateway:
     def __init__(self, provider=None, provider_name: str | None = None, budget: RunBudget | None = None,
                  account_id: str | None = None, run_id: str | None = None):
         s = get_settings()
-        self.provider_name = provider_name or (getattr(provider, "name", None)) or (s.llm_default_provider or None)
+        self.provider_name = provider_name or (getattr(provider, "name", None)) or (resolved_llm_provider() or None)
         self._provider = provider or _test_provider
         if self._provider is not None and not provider_name:
             self.provider_name = getattr(self._provider, "name", "test")

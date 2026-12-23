@@ -17,8 +17,8 @@ log = logging.getLogger("stratum")
 # Routers are registered by module name so phases can be added incrementally.
 ROUTER_MODULES = [
     "health", "auth", "users", "accounts",
-    "ingestion", "pipeline", "presence", "catalog", "evidence", "knowledge",
-    "intelligence", "agents", "whitespace", "pursuits", "ask", "reports", "admin", "competition",
+    "ingestion", "samples", "pipeline", "presence", "catalog", "evidence", "knowledge",
+    "intelligence", "agents", "whitespace", "pursuits", "ask", "reports", "admin", "competition", "pilot",
 ]
 
 

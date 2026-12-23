@@ -6,7 +6,7 @@ This is an honest inventory. Items are grouped by whether they need external inp
 
 | Item | Current state |
 |---|---|
-| Live LLM provider | Adapters exist for six providers; Anthropic and OpenAI are fully adapter-tested with mock transports. **No call to a real model has been verified.** The live smoke test is opt-in and was skipped. Without a provider, LLM steps are skipped and never simulated |
+| Live LLM provider | Adapters exist for six providers, including the SEAL Azure Cognitive Services OpenAI-compatible path (`OPENAI_BASE_URL=.../openai/v1`, deployment `gpt-5-mini`). Adapter contracts are mock-tested. **No call to a real model has been verified from this repository.** The live smoke test is opt-in and was skipped. Without a provider, LLM steps are skipped and never simulated |
 | Customer research from the public web | URL fetching works (SSRF-hardened). No **search provider** is configured (`STRATUM_RESEARCH_SEARCH_PROVIDER`), so research uses supplied documents and URLs only, and there is no autonomous web discovery |
 | Enterprise SSO (OIDC/SAML) | Not implemented. Local password auth only, labelled in the UI and `/auth/me` |
 | Malware scanning | Integration point only; reports `not_configured`. Files are parsed as inert data |
@@ -34,7 +34,7 @@ This is an honest inventory. Items are grouped by whether they need external inp
 
 ## Not claimed
 
-- No production deployment has been performed. DEPLOYMENT_GUIDE is a recipe verified only in its local parts.
+- No production deployment has been performed. DEPLOYMENT_GUIDE is a recipe verified only in its local parts. The Azure VM scripts (`setup_azure.sh`, `start_azure.sh`) have not been executed on `rapid-build-dev-server` from this repository.
 - No security or compliance certification.
 - Scores are explainable priority indicators, **not calibrated win probabilities**.
 - AI-assisted pipeline metrics are associations (CRM records linked to platform pursuits), not proof that the platform created the revenue.

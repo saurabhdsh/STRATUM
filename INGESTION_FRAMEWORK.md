@@ -5,6 +5,8 @@ The ingestion framework turns arbitrary whitespace-to-pipeline workbooks and CRM
 ## Pipeline
 
 ```
+Data Studio also offers labelled SYNTHETIC sample files (`GET /api/v1/ingestion/samples`). Clicking **Upload sample** profiles the file onto the selected account. Preview and commit stay explicit. Samples are not Humana CRM and are never auto-committed.
+
 upload ─► store (sha256, size/expansion limits, malware-scan hook) ─► read (safe readers) ─► profile ─► proposed mapping
    ─► user corrections (PUT mappings) ─► preview (transform, no writes) ─► commit (atomic) ─► [rollback]
 ```

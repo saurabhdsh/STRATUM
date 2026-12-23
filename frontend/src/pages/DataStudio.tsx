@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { useApp, useAcct } from "../components/AppContext";
-import { Async, Badge, Button, Card, Drawer, Empty, ErrorView, Field, Notice, PageHeader, Table, Tabs, inputCls } from "../components/ui";
+import { Async, Badge, Button, Card, Drawer, Empty, ErrorView, Field, Notice, PageHeader, Table, Tabs, cx, inputCls } from "../components/ui";
 import { byCurrency, date, label } from "../lib/format";
+
+type Sample = { id: string; filename: string; source_system: string; title: string; detail: string; classification: string };
 
 export function DataStudio() {
   const { accountId, p } = useAcct();
@@ -14,17 +16,25 @@ export function DataStudio() {
   const [file, setFile] = useState<File>();
   const [source, setSource] = useState("crm");
   const [snap, setSnap] = useState("");
+  const [dragOver, setDragOver] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const jobs = useQuery({ queryKey: ["jobs", accountId], queryFn: () => api.get<any[]>("/api/v1/accounts/{account_id}/ingestion/jobs", p) });
+  const samples = useQuery({ queryKey: ["ingestion-samples"], enabled: can("ingest"), queryFn: () => api.get<Sample[]>("/api/v1/ingestion/samples") });
   const upload = useMutation({
     mutationFn: () => { const fd = new FormData(); fd.append("file", file!); fd.append("source_system", source); if (snap) fd.append("snapshot_date", snap); return api.post("/api/v1/accounts/{account_id}/ingestion/uploads", p, fd); },
-    onSuccess: (j) => { qc.invalidateQueries({ queryKey: ["jobs"] }); setJobId(j.id); setFile(undefined); } });
+    onSuccess: (j) => { qc.invalidateQueries({ queryKey: ["jobs"] }); setJobId(j.id); setFile(undefined); if (fileRef.current) fileRef.current.value = ""; } });
+  const uploadSample = useMutation({
+    mutationFn: (sample_id: string) => api.post("/api/v1/accounts/{account_id}/ingestion/samples/{sample_id}", { ...p, sample_id }),
+    onSuccess: (j) => { qc.invalidateQueries({ queryKey: ["jobs"] }); setJobId(j.id); } });
   // documents
   const docs = useQuery({ queryKey: ["docs", accountId], enabled: tab === "documents", queryFn: () => api.get<any[]>("/api/v1/accounts/{account_id}/documents", p) });
   const [doc, setDoc] = useState<File>();
   const [docUrl, setDocUrl] = useState("");
   const [scope, setScope] = useState("account");
+  const [docDrag, setDocDrag] = useState(false);
+  const docRef = useRef<HTMLInputElement>(null);
   const upDoc = useMutation({ mutationFn: () => { const fd = new FormData(); fd.append("file", doc!); fd.append("access_scope", scope); return api.post("/api/v1/accounts/{account_id}/documents", p, fd); },
-    onSuccess: () => { setDoc(undefined); qc.invalidateQueries({ queryKey: ["docs"] }); } });
+    onSuccess: () => { setDoc(undefined); if (docRef.current) docRef.current.value = ""; qc.invalidateQueries({ queryKey: ["docs"] }); } });
   const fromUrl = useMutation({ mutationFn: () => api.post("/api/v1/accounts/{account_id}/documents/from-url", p, { url: docUrl, access_scope: scope }), onSuccess: () => { setDocUrl(""); qc.invalidateQueries({ queryKey: ["docs"] }); } });
   const bus = useQuery({ queryKey: ["bus", accountId], enabled: tab === "review", queryFn: () => api.get<any[]>("/api/v1/accounts/{account_id}/business-units", p) });
   const issues = useQuery({ queryKey: ["issues", accountId], enabled: tab === "review", queryFn: () => api.get("/api/v1/accounts/{account_id}/ingestion/issues", p, { review_only: true, limit: 200 }) });
@@ -33,25 +43,76 @@ export function DataStudio() {
   const baselines = useQuery({ queryKey: ["baselines", accountId], enabled: tab === "reconcile", queryFn: () => api.get<any[]>("/api/v1/accounts/{account_id}/pipeline/baselines", p) });
   const reconcile = useMutation({ mutationFn: (baseline_id: string) => api.post("/api/v1/accounts/{account_id}/pipeline/reconcile", p, { baseline_id }) });
 
+  const takeFile = (f?: File) => {
+    if (!f) return;
+    setFile(f);
+    const n = f.name.toLowerCase();
+    if (n.includes("revenue")) setSource("revenue");
+    else if (n.includes("engagement")) setSource("engagements");
+    else setSource("crm");
+  };
+
   return (
     <div className="space-y-4">
       <PageHeader title="Data Studio" subtitle="Upload workbooks, CRM exports and documents. Review the proposed mapping, preview, commit or roll back. Every record keeps lineage to file, sheet, row and column." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "imports", label: "Structured imports" }, { id: "review", label: "Review queue" }, { id: "documents", label: "Documents & URLs" }, { id: "reconcile", label: "Baseline reconciliation" }]} />
       {tab === "imports" && (<>
         {can("ingest") ? (
-          <Card title="Upload workbook / CSV / CRM export">
-            <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); upload.mutate(); }}>
-              <Field label="File (.xlsx, .xlsm, .csv)"><input aria-label="Upload file" type="file" accept=".xlsx,.xlsm,.csv,.xls" onChange={(e) => setFile(e.target.files?.[0])} className="text-xs" /></Field>
-              <Field label="Source system"><select className={inputCls} value={source} onChange={(e) => setSource(e.target.value)}>{["crm", "revenue", "engagements", "account_plan", "other"].map((s) => <option key={s}>{s}</option>)}</select></Field>
-              <Field label="Snapshot date" hint="Leave blank to detect from the file"><input type="date" className={inputCls} value={snap} onChange={(e) => setSnap(e.target.value)} /></Field>
-              <Button type="submit" variant="primary" disabled={!file || upload.isPending}>{upload.isPending ? "Profiling…" : "Upload & profile"}</Button>
-            </form>
-            {upload.error ? <div className="mt-2"><ErrorView error={upload.error} /></div> : null}
-            {upload.data && (jobs.data ?? []).some((j) => j.id !== upload.data.id && j.file_sha256 === upload.data.file_sha256 && j.status === "committed") &&
-              <Notice tone="warn">An identical file was already committed. Committing it again with the same mapping is an idempotent no-op; changing the mapping creates a new import.</Notice>}
-          </Card>) : <Notice>Your role cannot upload data.</Notice>}
+          <>
+            <Card title="Upload workbook / CSV / CRM export">
+              <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); upload.mutate(); }}>
+                <button type="button" aria-label="Choose a workbook to upload"
+                  onClick={() => fileRef.current?.click()}
+                  onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={(e) => { e.preventDefault(); setDragOver(false); takeFile(e.dataTransfer.files?.[0]); }}
+                  className={cx("flex w-full flex-col items-center justify-center rounded-lg border border-dashed px-4 py-8 text-center",
+                    dragOver ? "border-accent bg-accent-soft" : "border-line bg-canvas hover:border-accent")}>
+                  <div className="text-sm font-medium text-ink">{file ? file.name : "Click to choose a file, or drop it here"}</div>
+                  <div className="mt-1 text-xs text-muted">.xlsx, .xlsm or .csv · CRM, revenue or engagements</div>
+                </button>
+                <input ref={fileRef} aria-label="Upload file" type="file" accept=".xlsx,.xlsm,.csv,.xls" className="sr-only"
+                  onChange={(e) => takeFile(e.target.files?.[0])} />
+                <div className="flex flex-wrap items-end gap-3">
+                  <Field label="Source system"><select className={inputCls} value={source} onChange={(e) => setSource(e.target.value)}>{["crm", "revenue", "engagements", "account_plan", "other"].map((s) => <option key={s}>{s}</option>)}</select></Field>
+                  <Field label="Snapshot date" hint="Leave blank to detect from the file"><input aria-label="Snapshot date" type="date" className={inputCls} value={snap} onChange={(e) => setSnap(e.target.value)} /></Field>
+                  <Button type="submit" variant="primary" disabled={!file || upload.isPending}>{upload.isPending ? "Profiling…" : "Upload & profile"}</Button>
+                </div>
+              </form>
+              {upload.error ? <div className="mt-2"><ErrorView error={upload.error} /></div> : null}
+              {upload.data && (jobs.data ?? []).some((j) => j.id !== upload.data.id && j.file_sha256 === upload.data.file_sha256 && j.status === "committed") &&
+                <Notice tone="warn">An identical file was already committed. Committing it again with the same mapping is an idempotent no-op; changing the mapping creates a new import.</Notice>}
+            </Card>
+            <Card title="Sample files you can click" subtitle="Labelled SYNTHETIC workbooks for trying the upload flow. They are not Humana CRM, not the QP Dashboard, and must not be treated as real account pipeline.">
+              <Notice tone="warn">Click Upload sample to profile a file onto the selected account. Nothing is committed until you preview and commit in the import drawer. Download if you want to inspect or edit the file first.</Notice>
+              <div className="mt-3">
+                <Async q={samples} empty={(d) => !d.length && <Empty title="No samples available" />}>{(d) => (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {d.map((s) => (
+                      <div key={s.id} className="rounded-lg border border-line bg-panel px-4 py-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="text-[13px] font-semibold text-ink">{s.title}</div>
+                          <Badge value={s.classification} />
+                        </div>
+                        <p className="mt-1 text-xs text-muted">{s.detail}</p>
+                        <div className="mt-2 font-mono text-[11px] text-muted">{s.filename} · {label(s.source_system)}</div>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <Button size="sm" variant="primary" disabled={uploadSample.isPending} onClick={() => uploadSample.mutate(s.id)}>
+                            {uploadSample.isPending && uploadSample.variables === s.id ? "Profiling…" : "Upload sample"}
+                          </Button>
+                          <Button size="sm" onClick={() => api.download("/api/v1/ingestion/samples/{sample_id}", { sample_id: s.id }, s.filename)}>Download</Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}</Async>
+              </div>
+              {uploadSample.error ? <div className="mt-2"><ErrorView error={uploadSample.error} /></div> : null}
+            </Card>
+          </>
+        ) : <Notice>Your role cannot upload data.</Notice>}
         <Card title="Import history">
-          <Async q={jobs} empty={(d) => !d.length && <Empty title="No imports yet" />}>{(d) => <Table rows={d} onRow={(r) => setJobId(r.id)} columns={[
+          <Async q={jobs} empty={(d) => !d.length && <Empty title="No imports yet">Click a sample file above, or choose your own workbook.</Empty>}>{(d) => <Table rows={d} onRow={(r) => setJobId(r.id)} columns={[
             { key: "filename", label: "File" }, { key: "source_system", label: "Source" }, { key: "status", label: "Status", render: (r) => <Badge value={r.status} /> },
             { key: "snapshot_date", label: "Snapshot", render: (r) => date(r.snapshot_date) }, { key: "created_at", label: "Uploaded", render: (r) => date(r.created_at) },
             { key: "s", label: "Summary", render: (r) => <span className="text-xs text-muted">{r.summary ? Object.entries(r.summary).filter(([, v]) => typeof v === "number").slice(0, 4).map(([k, v]) => `${label(k)} ${v}`).join(" · ") : r.error ?? ""}</span> }]} />}</Async>
@@ -71,10 +132,23 @@ export function DataStudio() {
       {tab === "documents" && (<>
         <Card title="Add source documents" subtitle="PDF, Word, PowerPoint, text, JSON. Macros are never executed. URL fetching is SSRF-protected.">
           <div className="space-y-3">
-            <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); upDoc.mutate(); }}>
-              <Field label="Document"><input aria-label="Upload document" type="file" onChange={(e) => setDoc(e.target.files?.[0])} className="text-xs" /></Field>
-              <Field label="Access scope"><select className={inputCls} value={scope} onChange={(e) => setScope(e.target.value)}><option value="account">account</option><option value="restricted">restricted</option></select></Field>
-              <Button type="submit" disabled={!doc || upDoc.isPending}>Upload</Button></form>
+            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); upDoc.mutate(); }}>
+              <button type="button" aria-label="Choose a document to upload"
+                onClick={() => docRef.current?.click()}
+                onDragOver={(e) => { e.preventDefault(); setDocDrag(true); }}
+                onDragLeave={() => setDocDrag(false)}
+                onDrop={(e) => { e.preventDefault(); setDocDrag(false); setDoc(e.dataTransfer.files?.[0]); }}
+                className={cx("flex w-full flex-col items-center justify-center rounded-lg border border-dashed px-4 py-8 text-center",
+                  docDrag ? "border-accent bg-accent-soft" : "border-line bg-canvas hover:border-accent")}>
+                <div className="text-sm font-medium text-ink">{doc ? doc.name : "Click to choose a document, or drop it here"}</div>
+                <div className="mt-1 text-xs text-muted">PDF, Word, PowerPoint, text or JSON</div>
+              </button>
+              <input ref={docRef} aria-label="Upload document" type="file" className="sr-only" onChange={(e) => setDoc(e.target.files?.[0])} />
+              <div className="flex flex-wrap items-end gap-3">
+                <Field label="Access scope"><select className={inputCls} value={scope} onChange={(e) => setScope(e.target.value)}><option value="account">account</option><option value="restricted">restricted</option></select></Field>
+                <Button type="submit" disabled={!doc || upDoc.isPending}>Upload</Button>
+              </div>
+            </form>
             <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); fromUrl.mutate(); }}>
               <Field label="Public URL"><input className={`${inputCls} w-96`} type="url" value={docUrl} onChange={(e) => setDocUrl(e.target.value)} placeholder="https://…" /></Field>
               <Button type="submit" disabled={!docUrl || fromUrl.isPending}>{fromUrl.isPending ? "Fetching…" : "Fetch"}</Button></form>
@@ -110,6 +184,7 @@ function JobDrawer({ jobId, onClose }: { jobId?: string; onClose: () => void }) 
   const rollback = useMutation({ mutationFn: () => api.post("/api/v1/accounts/{account_id}/ingestion/jobs/{job_id}/rollback", jp, {}), onSuccess: () => { after(); qc.invalidateQueries(); } });
   const mapCol = useMutation({ mutationFn: ({ sheet, body }: { sheet: string; body: any }) => api.put("/api/v1/accounts/{account_id}/ingestion/jobs/{job_id}/mappings/{sheet_name}", { ...jp, sheet_name: sheet }, body), onSuccess: after });
   const quarantine = useQuery({ queryKey: ["quarantine", jobId], enabled: !!jobId && ["previewed", "committed"].includes(job.data?.status), queryFn: () => api.get<any[]>("/api/v1/accounts/{account_id}/ingestion/jobs/{job_id}/quarantine", jp) });
+  useEffect(() => { preview.reset(); commit.reset(); rollback.reset(); mapCol.reset(); }, [jobId]);
   if (!jobId) return null;
   return (
     <Drawer open wide onClose={onClose} title={job.data ? `Import: ${job.data.filename}` : "Import"}>

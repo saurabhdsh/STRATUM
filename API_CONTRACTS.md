@@ -26,7 +26,7 @@
 ## Endpoints
 
 <!-- GENERATED:START -->
-_131 operations, generated from the live OpenAPI schema (`/api/v1/openapi.json`)._
+_146 operations, generated from the live OpenAPI schema (`/api/v1/openapi.json`)._
 
 ### ASK STRATUM
 
@@ -41,7 +41,7 @@ _131 operations, generated from the live OpenAPI schema (`/api/v1/openapi.json`)
 
 | Method | Path | Summary |
 |---|---|---|
-| GET | `/api/v1/accounts/{account_id}/presence/competitors` | Competitors |
+| GET | `/api/v1/accounts/{account_id}/presence/competitors` | Competitor presence records for this account (see /accounts/{id}/competitors/landscape for the full view). |
 | POST | `/api/v1/accounts/{account_id}/presence/competitors` | Add Competitor |
 | GET | `/api/v1/accounts/{account_id}/presence/coverage` | Coverage |
 | GET | `/api/v1/accounts/{account_id}/presence/engagements` | Engagements |
@@ -54,7 +54,7 @@ _131 operations, generated from the live OpenAPI schema (`/api/v1/openapi.json`)
 | Method | Path | Summary |
 |---|---|---|
 | GET | `/api/v1/accounts` | List Accounts |
-| POST | `/api/v1/accounts` | Create Account |
+| POST | `/api/v1/accounts` | Create a customer account (e.g. Humana, Pfizer). The creating user is granted lead + financial access so the |
 | GET | `/api/v1/accounts/{account_id}` | Get Account |
 | PATCH | `/api/v1/accounts/{account_id}` | Patch Account |
 | GET | `/api/v1/accounts/{account_id}/business-units` | List Bus |
@@ -109,9 +109,23 @@ _131 operations, generated from the live OpenAPI schema (`/api/v1/openapi.json`)
 | GET | `/api/v1/catalog/capabilities` | Capabilities |
 | POST | `/api/v1/catalog/capabilities` | Create Capability |
 | POST | `/api/v1/catalog/import` | Import an approved catalog: {"version": "...", "replace_illustrative": bool, "practices": [{name, code, category, aliases, |
+| GET | `/api/v1/catalog/offerings` | TCS offerings: platforms/IP, accelerators, solutions and engagement formats (e.g. Immersion Day). |
+| POST | `/api/v1/catalog/offerings` | Create Offering |
+| PATCH | `/api/v1/catalog/offerings/{offering_id}` | Update Offering |
 | GET | `/api/v1/catalog/practices` | Practices |
 | PATCH | `/api/v1/catalog/practices/{practice_id}` | Update Practice |
-| GET | `/api/v1/catalog/solutions` | Solutions |
+
+### competitive intelligence
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/accounts/{account_id}/competitors/landscape` | Landscape |
+| POST | `/api/v1/accounts/{account_id}/competitors/presence` | Add Presence |
+| DELETE | `/api/v1/accounts/{account_id}/competitors/presence/{pid}` | Delete Presence |
+| PATCH | `/api/v1/accounts/{account_id}/competitors/presence/{pid}` | Update Presence |
+| GET | `/api/v1/accounts/{account_id}/offerings/coverage` | Where each TCS offering is positioned in this account: AI opportunity hypotheses (not CRM pipeline) matched to the offering, |
+| GET | `/api/v1/competitors` | Competitor registry: names and aliases only (no facts asserted). origin: reference_list / crm_import / user. |
+| POST | `/api/v1/competitors` | Add To Registry |
 
 ### crm ingestion
 
@@ -159,6 +173,14 @@ _131 operations, generated from the live OpenAPI schema (`/api/v1/openapi.json`)
 | GET | `/api/v1/health` | Health |
 | GET | `/api/v1/health/ready` | Ready |
 
+### ingestion samples
+
+| Method | Path | Summary |
+|---|---|---|
+| POST | `/api/v1/accounts/{account_id}/ingestion/samples/{sample_id}` | Profile a labelled synthetic sample onto the selected account. Preview and commit remain explicit. |
+| GET | `/api/v1/ingestion/samples` | Samples |
+| GET | `/api/v1/ingestion/samples/{sample_id}` | Download Sample |
+
 ### knowledge graph & context
 
 | Method | Path | Summary |
@@ -172,6 +194,13 @@ _131 operations, generated from the live OpenAPI schema (`/api/v1/openapi.json`)
 | GET | `/api/v1/accounts/{account_id}/knowledge/graph/paths` | Paths |
 | POST | `/api/v1/accounts/{account_id}/knowledge/graph/sync` | Sync |
 | GET | `/api/v1/accounts/{account_id}/knowledge/ontology` | Ontology |
+
+### pilot
+
+| Method | Path | Summary |
+|---|---|---|
+| GET | `/api/v1/accounts/{account_id}/reports/whitespace-pipeline` | Five-stage Whitespace → Pipeline workspace computed from live account records. |
+| POST | `/api/v1/pilot/humana` | Create or refresh the Humana reference account: payer taxonomy and labelled story inputs. Does not fabricate CRM rows. |
 
 ### pipeline & financial metrics
 
@@ -212,6 +241,7 @@ _131 operations, generated from the live OpenAPI schema (`/api/v1/openapi.json`)
 | Method | Path | Summary |
 |---|---|---|
 | GET | `/api/v1/accounts/{account_id}/reports/briefs/{hid}.{fmt}` | Executive pursuit brief retaining evidence references, assumptions and validation status. Built deterministically from records. |
+| GET | `/api/v1/accounts/{account_id}/reports/cp-readiness` | CP/PMO data contract checklist: pre-filled vs automated vs required, with live account state. |
 | GET | `/api/v1/accounts/{account_id}/reports/hypotheses.{fmt}` | Export Hypotheses |
 | GET | `/api/v1/accounts/{account_id}/reports/kpis` | Kpis |
 | GET | `/api/v1/accounts/{account_id}/reports/kpis.json` | Export Kpis |

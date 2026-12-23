@@ -6,6 +6,7 @@ __pycache__/
 .pytest_cache/
 .coverage
 backend/var/
+backend/backend/
 backend/tests/.storage/
 node_modules/
 frontend/dist/

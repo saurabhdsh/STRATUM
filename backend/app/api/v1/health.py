@@ -28,7 +28,7 @@ def ready(db: Session = DB):
     except Exception as e:  # noqa: BLE001
         checks["database"] = f"error: {type(e).__name__}"
     s = get_settings()
-    checks["llm_provider"] = s.llm_default_provider or "unconfigured"
+    checks["llm_provider"] = s.resolved_llm_provider() or "unconfigured"
     checks["environment"] = s.environment
     ok = checks.get("database") == "ok"
     return {"status": "ready" if ok else "degraded", "checks": checks}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { useApp, useAcct } from "../components/AppContext";
 import { Async, Badge, Button, Card, Drawer, ErrorView, Notice, PageHeader, Table, cx, inputCls } from "../components/ui";
@@ -61,7 +61,7 @@ export function Heatmap() {
       case "qualified": case "unqualified": {
         if (financialWithheld) return { ...blank, display: "withheld", tone: "hatch text-muted", legend: "withheld" };
         const b = c?.pipe?.[measure];
-        if (!b || b.opportunity_count === 0) return { ...blank, display: "", tone: "", legend: "no CRM records" };
+        if (!b || b.opportunity_count === 0) return { display: "No CRM", tone: "bg-canvas text-muted", sortVal: -1, legend: "no CRM records" };
         const amt = Number(b.amount_by_currency[cur] ?? 0);
         return { display: `${money(amt)} · ${b.opportunity_count}`, sortVal: amt, legend: "CRM", tone: measure === "qualified" ? "bg-verified-soft" : "bg-whitespace-soft" };
       }
@@ -77,7 +77,7 @@ export function Heatmap() {
       }
       case "whitespace": {
         const hs = c?.hyps ?? [];
-        if (!hs.length) return blank;
+        if (!hs.length) return { display: "None", tone: "bg-canvas text-muted", sortVal: -1, legend: "none identified" };
         const validated = hs.filter((h) => ["account_leader_review", "pursuit_approved", "customer_validated"].includes(h.lifecycle_state)).length;
         const unk = hs.filter((h) => h.whitespace_class === "unknown_coverage").length;
         return { display: `${hs.length} hyp${validated ? ` · ${validated} validated` : ""}${unk ? ` · ${unk} unknown cov.` : ""}`, sortVal: hs.length,
@@ -86,7 +86,7 @@ export function Heatmap() {
       default: {
         const key = { priority: "effective_priority", rtw: "right_to_win", confidence: "evidence_confidence" }[measure]!;
         const vals = (c?.hyps ?? []).map((h) => h.score?.[key]).filter((v: any) => v !== null && v !== undefined);
-        if (!vals.length) return c?.hyps.length ? { display: "not scored", tone: "hatch text-muted", sortVal: -1, legend: "incomplete" } : blank;
+        if (!vals.length) return c?.hyps.length ? { display: "not scored", tone: "hatch text-muted", sortVal: -1, legend: "incomplete" } : { display: "—", tone: "bg-canvas text-muted", sortVal: -1, legend: "none" };
         const v = Math.max(...vals);
         return { display: num(v, 0), sortVal: v, legend: "score", tone: v >= 60 ? "bg-accent text-white" : v >= 40 ? "bg-accent/60 text-white" : "bg-accent-soft text-accent" };
       }
@@ -107,7 +107,15 @@ export function Heatmap() {
         <Legend measure={measure} />
       </div>
       {["qualified", "unqualified"].includes(measure) && <Notice>Non-additive: an opportunity mapped to several practices appears in each cell. Row and column totals are recomputed over distinct opportunities ({matrix.data?.additivity ? "deterministic backend query" : "—"}). Cells show amount · distinct opportunity count{cur ? ` in ${cur}` : ""}.</Notice>}
-      {measure === "presence" && !coverage.data?.data_availability?.engagements && !coverage.data?.data_availability?.revenue && <Notice tone="warn">No presence data has been supplied. Every cell is unknown coverage. A blank or unknown cell is not whitespace.</Notice>}
+      {["qualified", "unqualified"].includes(measure) && !matrix.isLoading && !(matrix.data?.cells ?? []).length && (
+        <Notice tone="warn">No committed CRM snapshot is loaded, so pipeline cells stay empty. Upload a workbook in <Link className="underline" to="/data-studio">Data Studio</Link>, then Preview and Commit. Profiling a file does not fill this heatmap. A blank cell is not whitespace.</Notice>
+      )}
+      {measure === "presence" && !coverage.data?.data_availability?.engagements && !coverage.data?.data_availability?.revenue && <Notice tone="warn">No presence data has been supplied. Every cell is unknown coverage. Upload revenue or engagements in <Link className="underline" to="/data-studio">Data Studio</Link> and commit them. A blank or unknown cell is not whitespace.</Notice>}
+      {measure === "revenue" && !coverage.data?.data_availability?.revenue && <Notice tone="warn">TCS revenue is unknown, not zero. Upload a revenue workbook in <Link className="underline" to="/data-studio">Data Studio</Link> and commit it.</Notice>}
+      {measure === "whitespace" && !(hyps.data?.items ?? []).length && <Notice tone="warn">No whitespace hypotheses are on this account yet. Run discovery after customer priorities and signals are recorded. A blank CRM cell alone is not whitespace.</Notice>}
+      {["priority", "rtw", "confidence"].includes(measure) && (hyps.data?.items ?? []).length > 0 && (hyps.data?.items ?? []).every((h: any) => h.score?.[({ priority: "effective_priority", rtw: "right_to_win", confidence: "evidence_confidence" } as any)[measure]] == null) && (
+        <Notice tone="warn">Hypotheses exist but are not scored yet. Recompute scores from Whitespace Discovery. Missing scores stay incomplete; they are not zero.</Notice>
+      )}
       <Card>
         <div className="overflow-x-auto">
           <table className="border-collapse text-xs" aria-label="BU by practice matrix">
@@ -119,7 +127,7 @@ export function Heatmap() {
                 <th scope="row" className="sticky left-0 bg-panel px-2 py-1 text-left font-medium whitespace-nowrap">{b.name}{b.review_status === "needs_review" && <span className="ml-1"><Badge value="needs_review" /></span>}</th>
                 {cols.map((c) => { const i = info(b.id, c.id); return (
                   <td key={c.id} className="p-0.5"><button onClick={() => setCell({ bu: b.id, pr: c.id })} aria-label={`${b.name} × ${c.name}: ${i.display || "no data"}`}
-                    className={cx("num h-10 w-28 rounded px-1 text-[11px] leading-tight hover:ring-2 hover:ring-accent", i.tone || "bg-canvas text-muted/60")}>{i.display || "·"}</button></td>); })}
+                    className={cx("num h-10 w-28 rounded px-1 text-[11px] leading-tight hover:ring-2 hover:ring-accent", i.tone || "bg-canvas text-muted")}>{i.display || "—"}</button></td>); })}
                 {["qualified", "unqualified"].includes(measure) && <td className="num px-2 whitespace-nowrap">{(() => { const t = matrix.data?.row_totals?.[b.id]?.[measure]; return t ? `${money(t.amount_by_currency[cur] ?? 0)} · ${t.opportunity_count}` : "—"; })()}</td>}
               </tr>))}</tbody>
           </table>

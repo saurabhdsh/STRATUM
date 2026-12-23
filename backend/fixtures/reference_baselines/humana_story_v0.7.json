@@ -1,0 +1,69 @@
+{
+  "label": "Humana Whitespace-to-Pipeline story v0.7 (supplied slide analysis)",
+  "classification": "reference_story_not_production_crm",
+  "account_name": "Humana",
+  "crm_snapshot_date": "2026-11-27",
+  "notes": [
+    "Inputs the platform receives: 5-stage operating model, data-ownership sources, and the CP/PMO pre-fill contract.",
+    "Outputs are computed from live account records. CRM figures on the story slides are a labelled baseline until the QP Dashboard workbook is uploaded.",
+    "Spend, in-house/GCC, competitor share, scores, plays and 30-45-60 actions on the story are illustrative unless CP/PMO validates them.",
+    "Existing TCS revenue was not supplied and remains UNKNOWN, not zero.",
+    "The underlying 321 CRM records were not supplied and are not fabricated."
+  ],
+  "sources": [
+    "QP Dashboard 27-Nov-2026.xlsx (tab 27-Nov; Qualified + Unqualified; Cancelled/WON excluded) — baseline only until uploaded",
+    "Humana 1Q26 results (29-Apr-2026)",
+    "Humana Investor Day 2025 (third-party summary)",
+    "Humana-BlackRock CenterWell JV release (13-Oct-2026)",
+    "Whitespace_Pipeline_Story_Humana_v0.7 (TCS Restricted)"
+  ],
+  "business_map": [
+    {"name": "MA Individual", "agenda": "Grow", "evidence": "~1% individual MA membership growth guided for 2026"},
+    {"name": "Group MA", "agenda": "Grow", "evidence": "Record-setting group wins; due conversion"},
+    {"name": "Medicaid", "agenda": "Grow", "evidence": "New state programs in Michigan, Illinois, South Carolina (2026)"},
+    {"name": "Other lines", "agenda": "To validate", "evidence": "Research team to validate"},
+    {"name": "Stars & quality", "agenda": "Grow", "evidence": "Unacceptable Stars rating. Stars revenue uplift assumed"},
+    {"name": "Clinical & UM", "agenda": "Comply", "evidence": "Research team to validate"},
+    {"name": "Claims & PI", "agenda": "Optimize cost", "evidence": "2026 benefit ratio guidance ~89-91%; admin cost in force"},
+    {"name": "Provider & network", "agenda": "To validate", "evidence": "Research team to validate"},
+    {"name": "Pharmacy", "agenda": "Grow", "evidence": "Cost Plus partnership vs employer Rx solutions"},
+    {"name": "Primary care", "agenda": "Transform", "evidence": "CareHealth acquisition or funding for clinic expansion"},
+    {"name": "Home health", "agenda": "Divest / separate", "evidence": "Divesting majority interest in Gentiva"},
+    {"name": "Member experience", "agenda": "Transform", "evidence": "AI contact net benefits and extra packages enabled for retention"},
+    {"name": "Finance", "agenda": "Optimize cost", "evidence": "Operating expense leverage in later years of margin plan"},
+    {"name": "HR", "agenda": "To validate", "evidence": "Research team to validate"},
+    {"name": "Procurement", "agenda": "To validate", "evidence": "Research team to validate"},
+    {"name": "Marketing & digital", "agenda": "To validate", "evidence": "Research team to validate"},
+    {"name": "Enterprise IT", "agenda": "Optimize cost", "evidence": "Operating expense leverage in later years of margin plan"},
+    {"name": "Data & AI", "agenda": "To validate", "evidence": "Research team to validate"},
+    {"name": "Risk & compliance", "agenda": "To validate", "evidence": "Research team to validate"},
+    {"name": "Cybersecurity", "agenda": "To validate", "evidence": "Research team to validate"},
+    {"name": "GBS / GCC", "agenda": "To validate", "evidence": "Research team to validate"}
+  ],
+  "illustrative_spend": {
+    "classification": "illustrative",
+    "currency": "USD",
+    "addressable_spend": "2110000000",
+    "competitor_held": "790000000",
+    "open_outsourcable": "1210000000",
+    "whitespace_annual": "103000000",
+    "method": "Taken from Humana story v0.7 slide 2, which is labelled Illustrative inputs. CP must replace with best estimates. Not verified spend."
+  },
+  "illustrative_plans": [
+    {"bu": "Clinical & UM", "play": "Accelerate", "day30": "Assemble pilot with pilot proposed", "day45": "Pilot scoped in CRM", "day60": "Qualified", "anchor": "AI Transformation + BCS"},
+    {"bu": "Stars & quality", "play": "Build / Partner", "day30": "Stars analytics POV with COO office", "day45": "Opportunity in CRM", "day60": "Qualified", "anchor": "Data & Analytics + BCS"},
+    {"bu": "Data & AI", "play": "Build / Partner", "day30": "Data-for-AI discovery workshop", "day45": "Opportunity in CRM", "day60": "Qualified", "anchor": "Data & Analytics + AI Transformation"},
+    {"bu": "Claims & PI", "play": "Accelerate", "day30": "Claims ops consolidation proposal", "day45": "Opportunity in CRM", "day60": "Qualified", "anchor": "BPS + AI Transformation"},
+    {"bu": "MA Individual", "play": "Build / Partner", "day30": "AI-led member acquisition & retention POV", "day45": "Opportunity in CRM", "day60": "Qualified", "anchor": "AI Transformation + Data & Analytics"},
+    {"bu": "Member experience", "play": "Accelerate", "day30": "AI contact centre POC proposal", "day45": "POC scoped in CRM", "day60": "Qualified", "anchor": "Interactive 360 + AI Transformation"},
+    {"bu": "Primary care", "play": "Build / Partner", "day30": "Exec connect; clinic integration", "day45": "Opportunity in CRM", "day60": "Qualified", "anchor": "Global Consulting Practice + Data & Analytics"}
+  ],
+  "leadership_question_templates": [
+    {"bu": "Stars & quality", "question": "A top client priority, yet QP and UQP are {qp} and {uqp}. Who owns the Stars play, and what qualifies in 60 days?"},
+    {"bu": "Enterprise IT", "question": "One deal is {share} of account QP. What is the fallback if it slips or shrinks?"},
+    {"bu": "MA Individual", "question": "UQP is {uqp} vs QP {qp}. What moves the unqualified pursuits to qualified?"},
+    {"bu": "Medicaid", "question": "New state programs are live, but QP is {qp} and UQP {uqp}. What is the path to qualify?"},
+    {"bu": "Finance & GBS / GCC", "question": "No TCS pipeline in either. Who opens access to the CFO and the GCC head?"},
+    {"bu": "Marketing & digital", "question": "UQP is {uqp} vs QP {qp}. Is the digital vendor consolidation real?"}
+  ]
+}

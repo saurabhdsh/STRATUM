@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, auth } from "../api/client";
 import { date } from "../lib/format";
 import { useApp, useAcct } from "./AppContext";
@@ -11,6 +11,7 @@ import { Button, cx, inputCls } from "./ui";
 
 const NAV = [
   { to: "/", label: "Executive Dashboard", end: true },
+  { to: "/whitespace-pipeline", label: "Whitespace → Pipeline" },
   { to: "/business-map", label: "Customer Business Map" },
   { to: "/presence", label: "Presence & Spend" },
   { to: "/heatmap", label: "BU × Practice Heatmap" },
@@ -26,6 +27,11 @@ export function Layout() {
   const { me, accounts, accountId, setAccountId, account, asOf, setAsOf, can, askOpen, setAskOpen } = useApp();
   const { p, ready } = useAcct();
   const [createOpen, setCreateOpen] = useState(false);
+  const qc = useQueryClient();
+  const seedHumana = useMutation({
+    mutationFn: () => api.post<any>("/api/v1/pilot/humana", {}, {}),
+    onSuccess: (r) => { qc.invalidateQueries({ queryKey: ["accounts"] }); localStorage.setItem("stratum.account", r.account_id); location.assign("/whitespace-pipeline"); },
+  });
   const snaps = useQuery({ queryKey: ["snapshots", accountId], enabled: ready, queryFn: () => api.get<any[]>("/api/v1/accounts/{account_id}/pipeline/snapshots", p) });
   const dates = Array.from(new Set((snaps.data ?? []).map((s) => s.snapshot_date))).sort().reverse();
   return (
@@ -83,7 +89,13 @@ export function Layout() {
                     ? "No customer accounts yet. Create Humana, Pfizer or another account to begin."
                     : "No accounts are available to you. Ask an administrator to grant access."}
                 </div>
-                {can("accounts:create") && <CreateAccountForm />}
+                {can("accounts:create") && (
+                  <>
+                    <Button variant="primary" disabled={seedHumana.isPending} onClick={() => seedHumana.mutate()}>Create Humana platform</Button>
+                    {seedHumana.error ? <div className="text-xs text-absent">{(seedHumana.error as Error).message}</div> : null}
+                    <CreateAccountForm />
+                  </>
+                )}
               </div>
             ) : ready ? <Outlet /> : null}
           </main>
